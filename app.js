@@ -1359,7 +1359,12 @@ function positionGraphOptions() {
 	);
 	let maxHeight = Math.max(0, bottomLimit - topLimit);
 	let top;
-	if (above - height >= topLimit) {
+	if (graphOptionsDialog.querySelector(".graph-haptic-grid")) {
+		top = Math.max(
+			topLimit,
+			Math.min(graphOptionsDialog.offsetTop, bottomLimit - height),
+		);
+	} else if (above - height >= topLimit) {
 		top = above - height;
 	} else if (beside + offsetWidth <= rightLimit) {
 		left = beside;
@@ -1390,7 +1395,8 @@ function positionGraphOptions() {
 function initGraphOptionsDialog() {
 	let press;
 	let suppressPointerClick = false;
-	let highlightedSwitch;
+	let highlightedOption;
+	let hapticGrid;
 
 	function openGraphOptions() {
 		graphOptionsDialog.show();
@@ -1398,18 +1404,40 @@ function initGraphOptionsDialog() {
 		positionGraphOptions();
 	}
 
-	function highlightSwitch(option) {
-		if (option === highlightedSwitch) return;
-		highlightedSwitch?.classList.remove("graph-option-highlighted");
-		highlightedSwitch = option;
-		highlightedSwitch?.classList.add("graph-option-highlighted");
+	function highlightOption(option) {
+		if (option === highlightedOption) return;
+		highlightedOption?.classList.remove("graph-option-highlighted");
+		highlightedOption = option;
+		highlightedOption?.classList.add("graph-option-highlighted");
 		if (option) vibrateFeedback(graphOptionsHighlightPulseDuration);
 	}
 
-	function switchAt(target) {
+	function optionAt(target) {
 		return graphOptionsDialog.contains(target)
-			? target.closest(".settings-switch")
+			? target.closest(".settings-switch, .graph-haptic-pad")
 			: null;
+	}
+
+	function revealHapticGrid() {
+		hapticGrid = document.createElement("div");
+		hapticGrid.className = "graph-haptic-grid";
+		hapticGrid.setAttribute("role", "group");
+		hapticGrid.setAttribute("aria-label", "Haptic feedback");
+		for (let number = 1; number <= 100; number++) {
+			const pad = document.createElement("button");
+			pad.type = "button";
+			pad.className = "graph-haptic-pad";
+			pad.tabIndex = number === 1 ? 0 : -1;
+			pad.setAttribute("aria-label", `Haptic pad ${number}`);
+			hapticGrid.append(pad);
+		}
+		hapticGrid.addEventListener("click", (event) => {
+			if (event.target.closest(".graph-haptic-pad")) {
+				vibrateFeedback(graphOptionsPulseDuration);
+			}
+		});
+		graphOptionsDialog.append(hapticGrid);
+		positionGraphOptions();
 	}
 
 	function movedFromPress(event) {
@@ -1418,7 +1446,7 @@ function initGraphOptionsDialog() {
 
 	function finishPress() {
 		press = undefined;
-		highlightSwitch(null);
+		highlightOption(null);
 	}
 
 	graphOptionsButton.addEventListener("pointerdown", (event) => {
@@ -1428,7 +1456,12 @@ function initGraphOptionsDialog() {
 		if (graphOptionsDialog.open) return;
 
 		event.preventDefault();
-		press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+		press = {
+			pointerId: event.pointerId,
+			x: event.clientX,
+			y: event.clientY,
+			optionCrossings: 0,
+		};
 		suppressPointerClick = true;
 		graphOptionsButton.setPointerCapture(event.pointerId);
 		openGraphOptions();
@@ -1443,11 +1476,15 @@ function initGraphOptionsDialog() {
 		{ passive: false },
 	);
 	graphOptionsButton.addEventListener("pointermove", (event) => {
-		if (event.pointerId !== press?.pointerId) return;
+		if (event.pointerId !== press?.pointerId || graphOptionsDialog.inert) return;
 		const option = movedFromPress(event)
-			? switchAt(document.elementFromPoint(event.clientX, event.clientY))
+			? optionAt(document.elementFromPoint(event.clientX, event.clientY))
 			: null;
-		highlightSwitch(option);
+		highlightOption(option);
+		if (hapticGrid || !option || option === press.lastOption) return;
+		if (press.lastOption) press.optionCrossings++;
+		press.lastOption = option;
+		if (press.optionCrossings === 20) revealHapticGrid();
 	});
 	graphOptionsButton.addEventListener("pointerup", (event) => {
 		if (event.pointerId !== press?.pointerId) return;
@@ -1457,9 +1494,10 @@ function initGraphOptionsDialog() {
 			return;
 
 		const target = document.elementFromPoint(event.clientX, event.clientY);
-		const option = switchAt(target);
+		const option = optionAt(target);
 		if (option) {
 			vibrateFeedback(graphOptionsPulseDuration);
+			if (hapticGrid?.contains(option)) return;
 			option.click();
 			dismissDialog(graphOptionsDialog);
 		} else if (
@@ -1495,6 +1533,8 @@ function initGraphOptionsDialog() {
 	graphOptionsDialog.addEventListener("close", () => {
 		if (graphOptionsDialog.open) return;
 		finishPress();
+		hapticGrid?.remove();
+		hapticGrid = undefined;
 		graphOptionsButton.setAttribute("aria-expanded", "false");
 	});
 	document.addEventListener("click", (event) => {

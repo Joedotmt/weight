@@ -50,8 +50,10 @@ const newCompetitionButton = document.getElementById("newCompetitionButton");
 const appVersion = document.documentElement.dataset.appVersion;
 const chartModeKey = "weight.chartMode";
 const graphOptionsKey = "weight.graphOptions";
-const graphOptionsPulseDuration = 48;
-const graphOptionsHighlightPulseDuration = 48;
+const graphOptionsPulseDuration = 36;
+const graphOptionsHighlightPulseDuration = 42;
+const graphOptionsHoldPulseDuration = 56;
+const graphOptionsHoldDelay = 300;
 let GLOBALmode = "Absolute";
 const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
@@ -104,7 +106,7 @@ let weightSaveToastTimeout;
 let GLOBALHiddenSeries = new Set();
 
 function vibrateFeedback(duration = 10) {
-    if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(duration);
+    return navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.(duration);
 }
 
 function animateExit(element, dismiss, { property = "transform", value = "translateX(1.5rem)", duration = 160 } = {}) {
@@ -1064,8 +1066,15 @@ function positionGraphOptions() {
 
     const gap = 8;
     const { clientWidth, clientHeight } = document.documentElement;
+    const bodyStyle = getComputedStyle(document.body);
+    const safeTop = parseFloat(bodyStyle.paddingTop);
+    const safeBottom = clientHeight - parseFloat(bodyStyle.paddingBottom);
+    const topLimit = safeTop + gap;
+    const leftLimit = parseFloat(bodyStyle.paddingLeft) + gap;
+    const rightLimit = clientWidth - parseFloat(bodyStyle.paddingRight) - gap;
+    const bottomLimit = safeBottom - gap;
     const trigger = graphOptionsButton.getBoundingClientRect();
-    if (trigger.bottom <= 0 || trigger.top >= clientHeight) {
+    if (trigger.bottom <= safeTop || trigger.top >= safeBottom) {
         dismissDialog(graphOptionsDialog);
         return;
     }
@@ -1073,24 +1082,23 @@ function positionGraphOptions() {
     const plot = graphPlot.getBoundingClientRect();
     const { offsetWidth, offsetHeight, clientHeight: dialogHeight, scrollHeight } = graphOptionsDialog;
     const height = scrollHeight + offsetHeight - dialogHeight;
-    const bottom = clientHeight - gap;
     const above = Math.min(trigger.top, plot.top) - gap;
     const beside = plot.right + gap;
-    let left = Math.max(gap, Math.min(trigger.right - offsetWidth, clientWidth - gap - offsetWidth));
-    let maxHeight = clientHeight - 2 * gap;
+    let left = Math.max(leftLimit, Math.min(trigger.right - offsetWidth, rightLimit - offsetWidth));
+    let maxHeight = Math.max(0, bottomLimit - topLimit);
     let top;
-    if (above - height >= gap) {
+    if (above - height >= topLimit) {
         top = above - height;
-    } else if (beside + offsetWidth <= clientWidth - gap) {
+    } else if (beside + offsetWidth <= rightLimit) {
         left = beside;
-        top = Math.max(gap, Math.min(trigger.top, bottom - height));
+        top = Math.max(topLimit, Math.min(trigger.top, bottomLimit - height));
     } else {
         const chartBottom = graphPlot.parentElement.getBoundingClientRect().bottom + gap;
-        const below = chartBottom + height <= bottom ? chartBottom : plot.bottom + gap;
-        const spaceBelow = bottom - below;
-        const spaceAbove = above - gap;
+        const below = chartBottom + height <= bottomLimit ? chartBottom : plot.bottom + gap;
+        const spaceBelow = bottomLimit - below;
+        const spaceAbove = above - topLimit;
         const openAbove = height > spaceBelow && spaceAbove > spaceBelow;
-        top = openAbove ? gap : below;
+        top = openAbove ? topLimit : below;
         maxHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
     }
 
@@ -1114,7 +1122,6 @@ function initGraphOptionsDialog() {
         graphOptionsDialog.show();
         graphOptionsButton.setAttribute("aria-expanded", "true");
         positionGraphOptions();
-        vibrateFeedback(graphOptionsPulseDuration);
     }
 
     function highlightSwitch(option) {
@@ -1133,13 +1140,24 @@ function initGraphOptionsDialog() {
         return Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 6;
     }
 
+    function finishPress() {
+        clearTimeout(press?.holdTimer);
+        press = undefined;
+        highlightSwitch(null);
+    }
+
     graphOptionsButton.addEventListener("pointerdown", event => {
         if (!event.isPrimary || event.button !== 0 || press) return;
         suppressPointerClick = false;
         if (graphOptionsDialog.open) return;
 
         event.preventDefault();
-        press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+        press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, held: false, holdVibrated: false };
+        press.holdTimer = setTimeout(() => {
+            if (!graphOptionsDialog.open || graphOptionsDialog.inert) return;
+            press.held = true;
+            press.holdVibrated = vibrateFeedback(graphOptionsHoldPulseDuration);
+        }, graphOptionsHoldDelay);
         suppressPointerClick = true;
         graphOptionsButton.setPointerCapture(event.pointerId);
         openGraphOptions();
@@ -1150,17 +1168,23 @@ function initGraphOptionsDialog() {
         if (press || !graphOptionsDialog.open) event.preventDefault();
     }, { passive: false });
     graphOptionsButton.addEventListener("pointermove", event => {
-        if (event.pointerId === press?.pointerId) {
-            const option = movedFromPress(event) ? switchAt(document.elementFromPoint(event.clientX, event.clientY)) : null;
-            highlightSwitch(option);
-        }
+        if (event.pointerId !== press?.pointerId) return;
+        const dragged = movedFromPress(event);
+        if (dragged) clearTimeout(press.holdTimer);
+        const option = dragged ? switchAt(document.elementFromPoint(event.clientX, event.clientY)) : null;
+        highlightSwitch(option);
     });
     graphOptionsButton.addEventListener("pointerup", event => {
         if (event.pointerId !== press?.pointerId) return;
         const dragged = movedFromPress(event);
-        press = undefined;
-        highlightSwitch(null);
-        if (!dragged) return;
+        const { held, holdVibrated } = press;
+        finishPress();
+        if (!graphOptionsDialog.open || graphOptionsDialog.inert) return;
+        if (!dragged) {
+            // A first touch can activate vibration only when the pointer is released.
+            if (!holdVibrated) vibrateFeedback(held ? graphOptionsHoldPulseDuration : graphOptionsPulseDuration);
+            return;
+        }
 
         const target = document.elementFromPoint(event.clientX, event.clientY);
         const option = switchAt(target);
@@ -1175,8 +1199,7 @@ function initGraphOptionsDialog() {
     for (const type of ["pointercancel", "lostpointercapture"]) {
         graphOptionsButton.addEventListener(type, event => {
             if (event.pointerId === press?.pointerId) {
-                press = undefined;
-                highlightSwitch(null);
+                finishPress();
                 dismissDialog(graphOptionsDialog);
             }
         });
@@ -1195,11 +1218,11 @@ function initGraphOptionsDialog() {
             return;
         }
         openGraphOptions();
+        vibrateFeedback(graphOptionsPulseDuration);
     });
     graphOptionsDialog.addEventListener("close", () => {
         if (graphOptionsDialog.open) return;
-        press = undefined;
-        highlightSwitch(null);
+        finishPress();
         graphOptionsButton.setAttribute("aria-expanded", "false");
     });
     document.addEventListener("click", event => {

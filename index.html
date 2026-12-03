@@ -2,8 +2,8 @@
 <html lang="en" data-app-version="39">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#fcfcff" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f0f1f5" />
     <meta name="apple-mobile-web-app-title" content="Weight Tracker" />
     <title>Weight Loss Competition Tracker</title>
     <link rel="manifest" href="manifest.webmanifest" />
@@ -49,6 +49,7 @@
       try {
         if (localStorage.getItem(themePreferenceKey) === "dark") {
           document.body.classList.replace("light", "dark");
+          document.querySelector('meta[name="theme-color"]').content = "#1a1c1e";
         }
       } catch {
         // Keep the default theme when browser storage is blocked.

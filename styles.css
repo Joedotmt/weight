@@ -13,6 +13,17 @@ button {
   }
 }
 
+html {
+  --page-background: #f0f1f5;
+  color-scheme: light;
+  background-color: var(--page-background);
+}
+
+html:has(> body.dark) {
+  --page-background: #1a1c1e;
+  color-scheme: dark;
+}
+
 body.dark {
   color-scheme: dark;
   --primary: #9ecaff;
@@ -31,7 +42,7 @@ body.dark {
   --on-error: #690005;
   --error-container: #93000a;
   --on-error-container: #ffb4ab;
-  --background: #1a1c1e;
+  --background: var(--page-background);
   --on-background: #e2e2e6;
   --surface: #121316;
   --on-surface: #e2e2e6;
@@ -71,7 +82,7 @@ body.light {
   --on-error: #ffffff;
   --error-container: #ffdad6;
   --on-error-container: #410002;
-  --background: #fcfcff;
+  --background: var(--page-background);
   --on-background: #1a1c1e;
   --surface: #f9f9fc;
   --on-surface: #1a1c1e;
@@ -94,13 +105,15 @@ body.light {
 }
 
 body {
-  --log-weight-fab-clearance: calc(5.5rem + env(safe-area-inset-bottom));
+  --log-weight-fab-clearance: 5.5rem;
   --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-decelerate-easing: cubic-bezier(0, 0, 0, 1);
   font-family: "Roboto Mono", monospace, Arial, sans-serif;
   font-weight: 600;
+  background-color: var(--background);
   margin: 0;
-  padding: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 #sid_progress {
@@ -219,6 +232,24 @@ dialog.max,
   transition: none;
 }
 
+dialog.max {
+  --dialog-padding: 1rem;
+  box-sizing: border-box;
+  padding: calc(var(--dialog-padding) + env(safe-area-inset-top))
+    calc(var(--dialog-padding) + env(safe-area-inset-right))
+    calc(var(--dialog-padding) + env(safe-area-inset-bottom))
+    calc(var(--dialog-padding) + env(safe-area-inset-left));
+}
+
+dialog.max.settings-dialog {
+  --dialog-padding: 0px;
+}
+
+#weightFormDialog,
+#weightFormDialog::backdrop {
+  background-color: var(--background);
+}
+
 #weightForm {
   max-width: none;
   margin: 0;
@@ -239,7 +270,7 @@ dialog.max,
   position: fixed;
   z-index: 110;
   left: 50%;
-  bottom: var(--log-weight-fab-clearance);
+  bottom: calc(var(--log-weight-fab-clearance) + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   inline-size: max-content;
   max-inline-size: calc(100% - 2rem);
@@ -283,7 +314,7 @@ select {
 
 .tracker-chart {
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top);
   z-index: 1;
   background: var(--background);
   border: 1px solid var(--outline-variant);
@@ -541,7 +572,7 @@ select {
 .graph-options-dialog.settings-dialog {
   inset: auto;
   box-sizing: border-box;
-  inline-size: min(16rem, calc(100% - 1rem));
+  inline-size: min(16rem, calc(100% - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
   max-block-size: calc(100% - 1rem);
   margin: 0;
   padding-block: 0.25rem;
@@ -553,7 +584,7 @@ select {
 
 .settings-top-bar {
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top);
   z-index: 1;
   background: var(--surface);
   border-block-end: 1px solid var(--outline-variant);
@@ -677,7 +708,9 @@ select {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  dialog.max[open],
+  /* Keep the weight dialog surface opaque while the keyboard opens. */
+  dialog.max[open]:not(#weightFormDialog),
+  #weightFormDialog[open] > *,
   #competitionForm:not([hidden]),
   .settings-returning #settingsMain:not([hidden]) {
     animation:

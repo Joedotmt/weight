@@ -37,7 +37,7 @@ const graphTimelineStartLabel = document.getElementById(
 );
 const graphTimelineEndLabel = document.getElementById("graphTimelineEndLabel");
 const loadingText = document.getElementById("loadingtext");
-const loadingTextLines = Array.from(loadingText.children);
+const loadingTextLines = Array.from(loadingText?.children ?? []);
 const competitionSelect = document.getElementById("competitionSelect");
 const competitionNotice = document.getElementById("competitionNotice");
 const competitionForm = document.getElementById("competitionForm");
@@ -61,7 +61,9 @@ const graphOptionsKey = "weight.graphOptions";
 const graphOptionsPulseDuration = 44;
 const graphOptionsHighlightPulseDuration = 44;
 let GLOBALmode = "Absolute";
-const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
+const pocketBase = siteDisabled
+	? null
+	: new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
 const competitionTimeZone = "Europe/Berlin";
 const berlinCalendar = new Intl.DateTimeFormat("en-GB", {
@@ -1325,6 +1327,98 @@ function saveGraphOptions() {
 	}
 }
 
+function disableSite() {
+	try {
+		localStorage.setItem(siteDisabledKey, "true");
+	} catch {
+		// The current page can still be disabled when browser storage is blocked.
+	}
+	showSiteDisabled();
+}
+
+function initGraphCallDialog() {
+	const dialog = document.getElementById("graphCallDialog");
+	const ringtone = document.getElementById("graphCallRingtone");
+	let vibrationTimer;
+
+	function vibrateRing() {
+		vibrateFeedback([350, 140, 350]);
+	}
+
+	function startRinging() {
+		if (!dialog.open || document.hidden) return;
+		if (ringtone.paused) void ringtone.play().catch(() => {});
+		if (
+			vibrationTimer !== undefined ||
+			!navigator.vibrate ||
+			navigator.userActivation?.hasBeenActive === false
+		) {
+			return;
+		}
+		vibrateRing();
+		vibrationTimer = setInterval(vibrateRing, 2200);
+	}
+
+	function stopRinging() {
+		ringtone.pause();
+		if (vibrationTimer === undefined) return;
+		clearInterval(vibrationTimer);
+		vibrationTimer = undefined;
+		vibrateFeedback(0);
+	}
+
+	function closeCall() {
+		stopRinging();
+		dialog.close();
+	}
+
+	function finishCall() {
+		if (!dialog.open) return;
+		closeCall();
+		disableSite();
+	}
+
+	for (const button of dialog.querySelectorAll(".call-action")) {
+		button.addEventListener("click", (event) => {
+			if (event.pointerType !== "touch") finishCall();
+		});
+		button.addEventListener("pointerdown", (event) => {
+			if (event.isPrimary && event.pointerType === "touch") {
+				button.setPointerCapture(event.pointerId);
+			}
+		});
+		button.addEventListener("pointerup", (event) => {
+			if (
+				button.hasPointerCapture(event.pointerId) &&
+				button.contains(document.elementFromPoint(event.clientX, event.clientY))
+			) {
+				finishCall();
+			}
+		});
+	}
+	handleDialogBack(dialog, closeCall);
+	dialog.addEventListener("close", () => {
+		if (!dialog.open) stopRinging();
+	});
+	// The lift can be the first event that allows audio or vibration on a touch device.
+	document.addEventListener("pointerup", startRinging, true);
+	document.addEventListener("touchend", startRinging, true);
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) stopRinging();
+		else startRinging();
+	});
+	window.addEventListener("pagehide", stopRinging);
+	window.addEventListener("pageshow", startRinging);
+
+	return function openGraphCallDialog(pointerId) {
+		if (dialog.open) return;
+		ringtone.currentTime = 0;
+		dialog.showModal();
+		if (pointerId !== undefined) dialog.setPointerCapture(pointerId);
+		startRinging();
+	};
+}
+
 function initGraphHapticDialog() {
 	const dialog = document.getElementById("graphHapticDialog");
 	const exitButton = document.getElementById("exitGraphHapticButton");
@@ -1332,6 +1426,7 @@ function initGraphHapticDialog() {
 	let drag;
 	let highlightedSwitch;
 	let scrollFrame;
+	const openGraphCallDialog = initGraphCallDialog();
 
 	function switchAt(target) {
 		const option = target?.closest(".settings-switch");
@@ -1343,6 +1438,10 @@ function initGraphHapticDialog() {
 	}
 
 	function highlightSwitch(option, pulse = true) {
+		if (pulse && option?.id === "graphCallSwitch") {
+			openCall();
+			return;
+		}
 		if (option === highlightedSwitch) return;
 		highlightedSwitch?.classList.remove("graph-option-highlighted");
 		highlightedSwitch = option;
@@ -1357,14 +1456,14 @@ function initGraphHapticDialog() {
 		const { x, y } = drag;
 		if (x < left || x >= right || y < top || y >= bottom) return;
 
-		const edge = Math.min(96, (bottom - top) / 3);
+		const edge = Math.min(160, (bottom - top) * 0.4);
 		const distance =
 			Math.min(0, y - top - edge) + Math.max(0, y - bottom + edge);
 		const previousTop = options.scrollTop;
 		options.scrollTop += (distance / edge) * 12;
 		if (options.scrollTop === previousTop) return;
 		highlightSwitch(switchAtPoint(x, y));
-		scrollFrame = requestAnimationFrame(scrollAtEdge);
+		if (drag) scrollFrame = requestAnimationFrame(scrollAtEdge);
 	}
 
 	function startDrag(event, selectOnRelease) {
@@ -1385,6 +1484,12 @@ function initGraphHapticDialog() {
 		highlightSwitch(null);
 	}
 
+	function openCall() {
+		const pointerId = drag?.pointerId;
+		finishDrag();
+		openGraphCallDialog(pointerId);
+	}
+
 	options.addEventListener("pointerdown", (event) => {
 		if (!event.isPrimary || event.button !== 0 || drag) return;
 		const option = switchAt(event.target);
@@ -1400,7 +1505,7 @@ function initGraphHapticDialog() {
 		drag.y = event.clientY;
 		drag.selectOnRelease = true;
 		highlightSwitch(switchAtPoint(drag.x, drag.y));
-		scrollFrame ??= requestAnimationFrame(scrollAtEdge);
+		if (drag) scrollFrame ??= requestAnimationFrame(scrollAtEdge);
 	});
 	options.addEventListener("pointerup", (event) => {
 		if (event.pointerId !== drag?.pointerId) return;
@@ -1423,11 +1528,17 @@ function initGraphHapticDialog() {
 		if (event.detail || event.pointerType) return;
 		const option = switchAt(event.target);
 		if (!option) return;
-		option.setAttribute(
-			"aria-checked",
-			String(option.getAttribute("aria-checked") !== "true"),
-		);
+		if (option.id === "graphCallSwitch") {
+			openCall();
+			return;
+		}
+		const checked = option.getAttribute("aria-checked") !== "true";
+		option.setAttribute("aria-checked", String(checked));
 		vibrateFeedback(graphOptionsPulseDuration);
+		if (option.id !== "disableSiteSwitch" || !checked) return;
+
+		finishDrag();
+		disableSite();
 	});
 	exitButton.addEventListener("click", () => dialog.close());
 	handleDialogBack(dialog, () => dialog.close());
@@ -1455,7 +1566,12 @@ function initGraphHapticDialog() {
 				option.setAttribute("role", "switch");
 				option.setAttribute("aria-checked", "false");
 				const label = document.createElement("span");
-				label.textContent = `${prefix} ${suffix}`;
+				if (rows.childElementCount === 49) {
+					option.id = "disableSiteSwitch";
+					label.textContent = "Disable Site";
+				} else {
+					label.textContent = `${prefix} ${suffix}`;
+				}
 				const track = document.createElement("span");
 				track.className = "settings-switch-track";
 				track.setAttribute("aria-hidden", "true");
@@ -1463,6 +1579,7 @@ function initGraphHapticDialog() {
 				rows.append(option);
 			}
 		}
+		rows.lastElementChild.id = "graphCallSwitch";
 		options.replaceChildren(rows);
 		dialog.showModal();
 		options.scrollTop = 0;
@@ -1780,4 +1897,4 @@ function init() {
 	void tryRestoreAuth();
 	void setupAppCache();
 }
-init();
+if (!siteDisabled) init();

@@ -46,13 +46,20 @@
   <body class="light">
     <script>
       const themePreferenceKey = "weight.theme";
+      const siteDisabledKey = "weight.siteDisabled";
+      let siteDisabled = false;
       try {
+        siteDisabled = localStorage.getItem(siteDisabledKey) === "true";
         if (localStorage.getItem(themePreferenceKey) === "dark") {
           document.body.classList.replace("light", "dark");
           document.querySelector('meta[name="theme-color"]').content = "#1a1c1e";
         }
       } catch {
-        // Keep the default theme when browser storage is blocked.
+        // Keep the default state when browser storage is blocked.
+      }
+
+      function showSiteDisabled() {
+        document.body.textContent = "SITE DISABLED";
       }
     </script>
     <header class="app-header">
@@ -403,6 +410,26 @@
       <div id="graphHapticOptions"></div>
     </dialog>
 
+    <dialog id="graphCallDialog" class="max" aria-labelledby="graphCallTitle">
+      <h2 id="graphCallTitle">Someone is calling</h2>
+      <div class="call-avatar" aria-hidden="true"><i>person</i></div>
+      <div class="call-actions">
+        <button type="button" class="call-action call-action-decline">
+          <span class="call-action-icon" aria-hidden="true"><i>call_end</i></span>
+          <span>Decline</span>
+        </button>
+        <button type="button" class="call-action call-action-accept">
+          <span class="call-action-icon" aria-hidden="true"><i>call</i></span>
+          <span>Accept</span>
+        </button>
+        <button type="button" class="call-action call-action-sicnorp">
+          <span class="call-action-icon" aria-hidden="true"><i>call</i></span>
+          <span>Sicnorp</span>
+        </button>
+      </div>
+      <audio id="graphCallRingtone" src="ring.mp3" crossorigin="anonymous" preload="none" loop></audio>
+    </dialog>
+
     <dialog id="weightFormDialog" class="max" aria-labelledby="weightFormTitle">
       <h2 id="weightFormTitle" style="margin-bottom: 1em">Log Weight</h2>
 
@@ -431,5 +458,8 @@
         </nav>
       </form>
     </dialog>
+    <script>
+      if (siteDisabled) showSiteDisabled();
+    </script>
   </body>
 </html>

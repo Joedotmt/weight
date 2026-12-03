@@ -1,7 +1,8 @@
 const scope = new URL(self.registration.scope);
 const cacheName = `weight-app:${scope.pathname}`;
 const shellURL = new URL("index.html", scope);
-const shellAssets = ["app.js", "styles.css", "favicon.ico"];
+const ringtoneURL = new URL("ring.mp3", scope);
+const shellAssets = ["app.js", "styles.css", "favicon.ico", "ring.mp3"];
 const installAssets = ["manifest.webmanifest", "icon-192.png", "icon-512.png"];
 const appFiles = ["index.html", ...shellAssets, ...installAssets];
 const shellAssetURLs = new Set(shellAssets.map(file => new URL(file, scope).href));
@@ -53,6 +54,28 @@ async function installAsset(request) {
     return response || fetch(request);
 }
 
+async function releaseRingtone(request) {
+    const response = await cachedResponse(request);
+    if (!response) return fetch(request);
+    const range = request.headers.get("Range");
+    if (!range) return response;
+
+    const bounds = /^bytes=(\d*)-(\d*)$/i.exec(range);
+    if (!bounds || (!bounds[1] && !bounds[2])) return fetch(request);
+    const [, first, last] = bounds;
+    const audio = await response.blob();
+    const start = first ? Number(first) : Math.max(0, audio.size - Number(last));
+    const end = first && last ? Math.min(Number(last), audio.size - 1) : audio.size - 1;
+    const headers = new Headers({ "Accept-Ranges": "bytes", "Content-Type": audio.type || "audio/mpeg" });
+    if (start > end || start >= audio.size) {
+        headers.set("Content-Range", `bytes */${audio.size}`);
+        return new Response(null, { status: 416, headers });
+    }
+    headers.set("Content-Range", `bytes ${start}-${end}/${audio.size}`);
+    headers.set("Content-Length", String(end - start + 1));
+    return new Response(audio.slice(start, end + 1), { status: 206, headers });
+}
+
 async function digest(data) {
     const hash = await crypto.subtle.digest("SHA-256", data);
     return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -88,7 +111,7 @@ async function cacheAppRelease() {
     const newPage = release !== previous ? page.clone() : null;
     const html = newPage && (await newPage.text())
         .replace(/<html\b/i, `<html data-app-release="${release}"`)
-        .replace(/\b(src|href)=(['"])(?:\.\/)?(app\.js|styles\.css|favicon\.ico)(?:\?[^'"]*)?\2/g,
+        .replace(/\b(src|href)=(['"])(?:\.\/)?(app\.js|styles\.css|favicon\.ico|ring\.mp3)(?:\?[^'"]*)?\2/g,
             (_, attribute, quote, file) => `${attribute}=${quote}${releaseAssetURL(file, release)}${quote}`);
     if (newPage && !["app.js", "styles.css"].every(file => html.includes(releaseAssetURL(file, release)))) {
         throw new Error("The entry page is missing its app files.");
@@ -155,6 +178,10 @@ self.addEventListener("fetch", event => {
         (url.pathname === scope.pathname || url.pathname === shellURL.pathname);
     const isReleaseAsset = url.searchParams.has("app-release") &&
         shellAssetURLs.has(new URL(url.pathname, url.origin).href);
+    if (isReleaseAsset && url.pathname === ringtoneURL.pathname) {
+        event.respondWith(releaseRingtone(request));
+        return;
+    }
     if (isShell || isReleaseAsset) {
         const key = isShell ? shellURL.href : request;
         event.respondWith(cachedResponse(key).then(response => response ?? fetch(request)));

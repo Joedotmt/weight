@@ -1119,7 +1119,7 @@ function initGraphOptionsDialog() {
         highlightedSwitch?.classList.remove("graph-option-highlighted");
         highlightedSwitch = option;
         highlightedSwitch?.classList.add("graph-option-highlighted");
-        if (option) vibrateFeedback();
+        if (option) vibrateFeedback(18);
     }
 
     function switchAt(target) {
@@ -1162,7 +1162,7 @@ function initGraphOptionsDialog() {
         const target = document.elementFromPoint(event.clientX, event.clientY);
         const option = switchAt(target);
         if (option) {
-            vibrateFeedback(18);
+            vibrateFeedback();
             option.click();
             dismissDialog(graphOptionsDialog);
         } else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) {

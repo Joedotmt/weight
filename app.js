@@ -1325,6 +1325,151 @@ function saveGraphOptions() {
 	}
 }
 
+function initGraphHapticDialog() {
+	const dialog = document.getElementById("graphHapticDialog");
+	const exitButton = document.getElementById("exitGraphHapticButton");
+	const options = document.getElementById("graphHapticOptions");
+	let drag;
+	let highlightedSwitch;
+	let scrollFrame;
+
+	function switchAt(target) {
+		const option = target?.closest(".settings-switch");
+		return options.contains(option) ? option : null;
+	}
+
+	function switchAtPoint(x, y) {
+		return switchAt(document.elementFromPoint(x, y));
+	}
+
+	function highlightSwitch(option, pulse = true) {
+		if (option === highlightedSwitch) return;
+		highlightedSwitch?.classList.remove("graph-option-highlighted");
+		highlightedSwitch = option;
+		highlightedSwitch?.classList.add("graph-option-highlighted");
+		if (option && pulse) vibrateFeedback(graphOptionsHighlightPulseDuration);
+	}
+
+	function scrollAtEdge() {
+		scrollFrame = undefined;
+		if (!drag) return;
+		const { top, bottom, left, right } = options.getBoundingClientRect();
+		const { x, y } = drag;
+		if (x < left || x >= right || y < top || y >= bottom) return;
+
+		const edge = Math.min(48, (bottom - top) / 3);
+		const distance =
+			Math.min(0, y - top - edge) + Math.max(0, y - bottom + edge);
+		const previousTop = options.scrollTop;
+		options.scrollTop += distance / 4;
+		if (options.scrollTop === previousTop) return;
+		highlightSwitch(switchAtPoint(x, y));
+		scrollFrame = requestAnimationFrame(scrollAtEdge);
+	}
+
+	function startDrag(event, selectOnRelease) {
+		drag = {
+			pointerId: event.pointerId,
+			x: event.clientX,
+			y: event.clientY,
+			selectOnRelease,
+		};
+		options.setPointerCapture(event.pointerId);
+		highlightSwitch(switchAtPoint(drag.x, drag.y), false);
+	}
+
+	function finishDrag() {
+		cancelAnimationFrame(scrollFrame);
+		scrollFrame = undefined;
+		drag = undefined;
+		highlightSwitch(null);
+	}
+
+	options.addEventListener("pointerdown", (event) => {
+		if (!event.isPrimary || event.button !== 0 || drag) return;
+		const option = switchAt(event.target);
+		if (!option) return;
+		event.preventDefault();
+		option.focus({ preventScroll: true });
+		startDrag(event, true);
+	});
+	options.addEventListener("pointermove", (event) => {
+		if (event.pointerId !== drag?.pointerId) return;
+		if (event.clientX === drag.x && event.clientY === drag.y) return;
+		drag.x = event.clientX;
+		drag.y = event.clientY;
+		drag.selectOnRelease = true;
+		highlightSwitch(switchAtPoint(drag.x, drag.y));
+		scrollFrame ??= requestAnimationFrame(scrollAtEdge);
+	});
+	options.addEventListener("pointerup", (event) => {
+		if (event.pointerId !== drag?.pointerId) return;
+		const option = drag.selectOnRelease
+			? switchAtPoint(event.clientX, event.clientY)
+			: null;
+		finishDrag();
+		option?.click();
+	});
+	for (const type of ["pointercancel", "lostpointercapture"]) {
+		options.addEventListener(type, (event) => {
+			if (event.pointerId === drag?.pointerId) finishDrag();
+		});
+	}
+	options.addEventListener("contextmenu", (event) => {
+		if (drag) event.preventDefault();
+	});
+	options.addEventListener("click", (event) => {
+		// Pointer presses select on release. Keyboard and programmatic clicks use this handler directly.
+		if (event.detail || event.pointerType) return;
+		const option = switchAt(event.target);
+		if (!option) return;
+		option.setAttribute(
+			"aria-checked",
+			String(option.getAttribute("aria-checked") !== "true"),
+		);
+		vibrateFeedback(graphOptionsPulseDuration);
+	});
+	exitButton.addEventListener("click", () => dialog.close());
+	handleDialogBack(dialog, () => dialog.close());
+	dialog.addEventListener("close", () => {
+		if (dialog.open) return;
+		finishDrag();
+		graphOptionsButton.focus({ preventScroll: true });
+	});
+
+	return function openGraphHapticDialog(event) {
+		const prefixes = [
+			"Wibble", "Quonk", "Flarp", "Zibble", "Plim",
+			"Grunk", "Snorp", "Blonk", "Dweez", "Yorp",
+		];
+		const suffixes = [
+			"Baloofer", "Crankle", "Fizzmod", "Glooble", "Morbler",
+			"Noodleflux", "Ploovis", "Skronklet", "Trundlezap", "Wompulator",
+		];
+		const rows = document.createDocumentFragment();
+		for (const prefix of prefixes) {
+			for (const suffix of suffixes) {
+				const option = document.createElement("button");
+				option.type = "button";
+				option.className = "settings-row settings-switch ripple";
+				option.setAttribute("role", "switch");
+				option.setAttribute("aria-checked", "false");
+				const label = document.createElement("span");
+				label.textContent = `${prefix} ${suffix}`;
+				const track = document.createElement("span");
+				track.className = "settings-switch-track";
+				track.setAttribute("aria-hidden", "true");
+				option.append(label, track);
+				rows.append(option);
+			}
+		}
+		options.replaceChildren(rows);
+		dialog.showModal();
+		options.scrollTop = 0;
+		startDrag(event, false);
+	};
+}
+
 function positionGraphOptions() {
 	if (!graphOptionsDialog.open || graphOptionsDialog.inert) return;
 
@@ -1359,12 +1504,7 @@ function positionGraphOptions() {
 	);
 	let maxHeight = Math.max(0, bottomLimit - topLimit);
 	let top;
-	if (graphOptionsDialog.querySelector(".graph-haptic-grid")) {
-		top = Math.max(
-			topLimit,
-			Math.min(graphOptionsDialog.offsetTop, bottomLimit - height),
-		);
-	} else if (above - height >= topLimit) {
+	if (above - height >= topLimit) {
 		top = above - height;
 	} else if (beside + offsetWidth <= rightLimit) {
 		left = beside;
@@ -1396,7 +1536,7 @@ function initGraphOptionsDialog() {
 	let press;
 	let suppressPointerClick = false;
 	let highlightedOption;
-	let hapticGrid;
+	const openGraphHapticDialog = initGraphHapticDialog();
 
 	function openGraphOptions() {
 		graphOptionsDialog.show();
@@ -1414,30 +1554,8 @@ function initGraphOptionsDialog() {
 
 	function optionAt(target) {
 		return graphOptionsDialog.contains(target)
-			? target.closest(".settings-switch, .graph-haptic-pad")
+			? target.closest(".settings-switch")
 			: null;
-	}
-
-	function revealHapticGrid() {
-		hapticGrid = document.createElement("div");
-		hapticGrid.className = "graph-haptic-grid";
-		hapticGrid.setAttribute("role", "group");
-		hapticGrid.setAttribute("aria-label", "Haptic feedback");
-		for (let number = 1; number <= 100; number++) {
-			const pad = document.createElement("button");
-			pad.type = "button";
-			pad.className = "graph-haptic-pad";
-			pad.tabIndex = number === 1 ? 0 : -1;
-			pad.setAttribute("aria-label", `Haptic pad ${number}`);
-			hapticGrid.append(pad);
-		}
-		hapticGrid.addEventListener("click", (event) => {
-			if (event.target.closest(".graph-haptic-pad")) {
-				vibrateFeedback(graphOptionsPulseDuration);
-			}
-		});
-		graphOptionsDialog.append(hapticGrid);
-		positionGraphOptions();
 	}
 
 	function movedFromPress(event) {
@@ -1481,10 +1599,14 @@ function initGraphOptionsDialog() {
 			? optionAt(document.elementFromPoint(event.clientX, event.clientY))
 			: null;
 		highlightOption(option);
-		if (hapticGrid || !option || option === press.lastOption) return;
+		if (!option || option === press.lastOption) return;
 		if (press.lastOption) press.optionCrossings++;
 		press.lastOption = option;
-		if (press.optionCrossings === 20) revealHapticGrid();
+		if (press.optionCrossings === 20) {
+			finishPress();
+			graphOptionsDialog.close();
+			openGraphHapticDialog(event);
+		}
 	});
 	graphOptionsButton.addEventListener("pointerup", (event) => {
 		if (event.pointerId !== press?.pointerId) return;
@@ -1497,7 +1619,6 @@ function initGraphOptionsDialog() {
 		const option = optionAt(target);
 		if (option) {
 			vibrateFeedback(graphOptionsPulseDuration);
-			if (hapticGrid?.contains(option)) return;
 			option.click();
 			dismissDialog(graphOptionsDialog);
 		} else if (
@@ -1533,8 +1654,6 @@ function initGraphOptionsDialog() {
 	graphOptionsDialog.addEventListener("close", () => {
 		if (graphOptionsDialog.open) return;
 		finishPress();
-		hapticGrid?.remove();
-		hapticGrid = undefined;
 		graphOptionsButton.setAttribute("aria-expanded", "false");
 	});
 	document.addEventListener("click", (event) => {

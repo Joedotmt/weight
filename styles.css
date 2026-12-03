@@ -195,9 +195,15 @@ main {
   overflow-wrap: anywhere;
 }
 
-#logweightbutton {
+#logweightbutton,
+#openSigninButton {
   box-sizing: border-box;
   inline-size: 50%;
+}
+
+.tracker-welcome > button[hidden],
+#logWeightFab[hidden] {
+  display: none;
 }
 
 #logWeightFab {
@@ -254,16 +260,6 @@ dialog.max.settings-dialog {
   max-width: none;
   margin: 0;
   gap: 0;
-}
-
-#submitButton[formnovalidate] {
-  box-sizing: border-box;
-  flex-shrink: 1;
-  min-block-size: 2.5rem;
-  block-size: auto;
-  padding: 0.375rem 0.75rem;
-  text-align: center;
-  white-space: normal;
 }
 
 #weightSaveToast {

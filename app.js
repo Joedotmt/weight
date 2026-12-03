@@ -2,7 +2,9 @@
 const logWeightButtons = document.querySelectorAll(
 	'button[aria-controls="weightFormDialog"]',
 );
-const signoutButton = document.getElementById("signinbutton");
+const accountButton = document.getElementById("signinbutton");
+const openSigninButton = document.getElementById("openSigninButton");
+const cancelSigninButton = document.getElementById("cancelSigninButton");
 const settingsButton = document.getElementById("settingsButton");
 const settingsDialog = document.getElementById("settingsDialog");
 const settingsDialogTitle = document.getElementById("settingsDialogTitle");
@@ -64,7 +66,7 @@ let GLOBALmode = "Absolute";
 const pocketBase = siteDisabled
 	? null
 	: new PocketBase("https://joemt-weight.fly.dev/");
-const guestId = "soavzbhd6bu6y5r";
+const legacyGuestId = "soavzbhd6bu6y5r";
 const competitionTimeZone = "Europe/Berlin";
 const berlinCalendar = new Intl.DateTimeFormat("en-GB", {
 	timeZone: competitionTimeZone,
@@ -99,6 +101,7 @@ let chartReady = false;
 let graphTimelineDrag;
 let graphZoomFrame;
 let currentUser = {};
+let trackerStarted = false;
 let GLOBALWeightData = [];
 let showGraphPoints = true;
 let smoothGraph = false;
@@ -192,6 +195,9 @@ function toggleHiddenParticipant(id) {
 async function tryRestoreAuth() {
 	let user;
 	try {
+		if (pocketBase.authStore.record?.id === legacyGuestId) {
+			pocketBase.authStore.clear();
+		}
 		if (pocketBase.authStore.token) {
 			const session = await pocketBase.collection("fat_users").authRefresh();
 			user = session.record;
@@ -201,35 +207,39 @@ async function tryRestoreAuth() {
 	} catch (error) {
 		if (error.status === 401 || error.status === 403) {
 			pocketBase.authStore.clear();
-			setSigninDialogMode("signin", "Please sign in again.");
 		} else {
 			setSigninDialogMode(
 				"signin",
 				"Couldn’t reconnect. Reload the page to retry your saved session.",
 			);
+			return;
 		}
-		return;
 	}
-	if (user?.id) startTracker(user);
-	else setSigninDialogMode("signin");
+	if (user?.id === legacyGuestId) {
+		pocketBase.authStore.clear();
+		user = undefined;
+	}
+	startTracker(user);
 }
 
 async function signIn(username, password) {
 	if (!username || !password || sid_progress.style.display === "block") return;
 	setSigninDialogMode("loading");
 	const started = performance.now();
-	let user;
 	try {
 		const session = await pocketBase
 			.collection("fat_users")
 			.authWithPassword(username, password);
-		user = session.record;
-		if (!user?.id)
+		if (!session.record?.id)
 			throw new Error("PocketBase did not return an authenticated account.");
+		if (session.record.id === legacyGuestId) {
+			pocketBase.authStore.clear();
+			setSigninDialogMode("signin", "Use your own account to sign in.");
+			return;
+		}
 	} catch (error) {
 		console.error("Error during sign in:", error);
-		const credentialError =
-			username !== "guest" && [400, 401, 403].includes(error.status);
+		const credentialError = [400, 401, 403].includes(error.status);
 		setSigninDialogMode(
 			"signin",
 			credentialError
@@ -241,23 +251,45 @@ async function signIn(username, password) {
 	const remaining = 600 - (performance.now() - started);
 	if (remaining > 0)
 		await new Promise((resolve) => setTimeout(resolve, remaining));
-	startTracker(user);
+	window.location.reload();
 }
 
 function startTracker(user) {
-	currentUser = user;
-	updateWelcomeTextAndWords();
+	trackerStarted = true;
+	currentUser = user ?? {};
+	const signedIn = isParticipantAccount();
+	if (signedIn) updateWelcomeTextAndWords();
+	else welcomeText.textContent = "Public competitions";
 	setSigninDialogMode("closed");
 	logWeightButtons.forEach((button) => {
-		button.disabled = false;
+		button.hidden = !signedIn;
+		button.disabled = !signedIn;
 	});
-	signoutButton.disabled = false;
+	openSigninButton.hidden = signedIn;
+	accountButton.disabled = false;
+	accountButton.querySelector("i").textContent = signedIn ? "logout" : "login";
+	accountButton.querySelector("span").textContent = signedIn ? "Sign Out" : "Sign In";
 	void loadTracker();
 }
 
 function signOut() {
 	pocketBase.authStore.clear();
 	window.location.reload();
+}
+
+function showSigninForm() {
+	if (settingsDialog.open) settingsDialog.close();
+	setSigninDialogMode("signin");
+}
+
+function cancelSignin() {
+	if (sid_progress.style.display === "block") return;
+	if (trackerStarted) {
+		setSigninDialogMode("closed");
+	} else {
+		pocketBase.authStore.clear();
+		startTracker();
+	}
 }
 
 function updateWelcomeTextAndWords() {
@@ -287,23 +319,20 @@ function updateWelcomeTextAndWords() {
 	}
 }
 
-// Update renderSignInForm to pass username and password to signIn
 function renderSignInForm() {
-	const container = document.getElementById("participantButtons");
-	if (container) {
-		const form = document.getElementById("signinForm");
-		form.addEventListener("submit", async (event) => {
-			event.preventDefault();
-			const username = document.getElementById("usernameInput").value;
-			const password = document.getElementById("passwordInput").value;
-			await signIn(username, password);
-		});
-
-		const guestButton = document.getElementById("guestSignInButton");
-		guestButton.addEventListener("click", async () => {
-			await signIn("guest", "guestacc");
-		});
-	}
+	document.getElementById("signinForm").addEventListener("submit", (event) => {
+		event.preventDefault();
+		const username = document.getElementById("usernameInput").value;
+		const password = document.getElementById("passwordInput").value;
+		void signIn(username, password);
+	});
+	openSigninButton.addEventListener("click", showSigninForm);
+	accountButton.addEventListener("click", () => {
+		if (isParticipantAccount()) signOut();
+		else showSigninForm();
+	});
+	cancelSigninButton.addEventListener("click", cancelSignin);
+	handleDialogBack(signindialog, cancelSignin);
 }
 
 function berlinDay(date) {
@@ -330,7 +359,7 @@ function competitionStart(competition) {
 }
 
 function isParticipantAccount() {
-	return Boolean(currentUser.id && currentUser.id !== guestId);
+	return Boolean(currentUser.id);
 }
 
 function selectedCompetition() {
@@ -378,7 +407,7 @@ function displayStartDate(competition) {
 }
 
 function renderCompetitionOptions() {
-	const options = [new Option("All Friends", "")];
+	const options = isParticipantAccount() ? [new Option("All Friends", "")] : [];
 	const duplicates = new Map();
 	for (const competition of competitions) {
 		const friends = competition.participants.filter(
@@ -397,23 +426,32 @@ function renderCompetitionOptions() {
 			new Option(count > 1 ? `${label} (${count})` : label, competition.id),
 		);
 	}
-	competitionSelect.replaceChildren(...options);
+	competitionSelect.disabled = !options.length;
+	competitionSelect.replaceChildren(
+		...(options.length ? options : [new Option("No public competitions", "")]),
+	);
 	competitionSelect.value = selectedCompetition()?.id ?? "";
 }
 
 async function loadCompetitions() {
-	if (!isParticipantAccount()) return;
+	const publicOnly = !isParticipantAccount();
 	const request = ++competitionsRequest;
 	try {
 		const records = await pocketBase.collection("competitions").getFullList({
 			sort: "-start_date,created,id",
 			expand: "participants",
+			...(publicOnly && { filter: "public = true" }),
 			requestKey: null,
 		});
 		if (request !== competitionsRequest) return;
 		competitionListFailed = false;
 		const previous = selectedCompetition();
-		competitions = records;
+		competitions = publicOnly
+			? records.filter((competition) => competition.public === true)
+			: records;
+		if (publicOnly && !selectedCompetition()) {
+			preferredCompetitionId = competitions[0]?.id ?? "";
+		}
 		renderCompetitionOptions();
 		const current = selectedCompetition();
 		const scopeChanged =
@@ -426,6 +464,7 @@ async function loadCompetitions() {
 	} catch (error) {
 		if (request !== competitionsRequest) return;
 		competitionListFailed = true;
+		renderCompetitionOptions();
 		renderCompetitionNotice();
 		console.error("Error loading competitions:", error);
 	}
@@ -455,7 +494,7 @@ function dismissCompetitionPage() {
 async function openCompetitionForm() {
 	const request = ++competitionFriendsRequest;
 	const friends = [...new Set(currentUser.friends ?? [])].filter(
-		(id) => id !== currentUser.id && id !== guestId,
+		(id) => id !== currentUser.id && id !== legacyGuestId,
 	);
 	competitionFriends.style.setProperty(
 		"--competition-friend-count",
@@ -582,6 +621,9 @@ function renderCompetitionNotice() {
 	if (!message && !competition && competitionListFailed) {
 		message = "Couldn’t load competitions. Reload the page to try again.";
 	}
+	if (!message && !competition && !isParticipantAccount()) {
+		message = "No public competitions are available.";
+	}
 	if (!message && competition) {
 		if (startDay(competition) > berlinDay(new Date())) {
 			message = `This competition starts on ${displayStartDate(competition)}.`;
@@ -609,9 +651,11 @@ async function loadWeights() {
 	if (!competitionScopeReady) return;
 	const request = ++weightsRequest;
 	const competition = selectedCompetition();
-	const participants = competition
-		? competition.participants
-		: [...new Set([...(currentUser.friends ?? []), currentUser.id])];
+	const participants =
+		competition?.participants ??
+		(isParticipantAccount()
+			? [...new Set([...(currentUser.friends ?? []), currentUser.id])]
+			: []);
 	try {
 		const participantFilter = matchAnyId("user", participants);
 		const filter = competition
@@ -648,27 +692,30 @@ async function loadWeights() {
 
 async function loadTracker() {
 	void loadChartScripts();
-	newCompetitionButton.hidden = !isParticipantAccount();
-	if (isParticipantAccount()) {
+	const signedIn = isParticipantAccount();
+	newCompetitionButton.hidden = !signedIn;
+	if (signedIn) {
 		preferredCompetitionId =
 			localStorage.getItem(competitionSelectionKey()) ?? "";
-		await loadCompetitions();
-		if (preferredCompetitionId && competitionListFailed) return;
-		pocketBase
-			.collection("competitions")
-			.subscribe("*", () => loadCompetitions())
-			.catch((error) => {
-				console.error("Error subscribing to competitions:", error);
-			});
 	}
+	await loadCompetitions();
+	if (signedIn && preferredCompetitionId && competitionListFailed) return;
+	pocketBase
+		.collection("competitions")
+		.subscribe("*", () => loadCompetitions())
+		.catch((error) => {
+			console.error("Error subscribing to competitions:", error);
+		});
 	competitionScopeReady = true;
 	document.getElementById("competitionControls").hidden = false;
-	pocketBase
-		.collection("weights")
-		.subscribe("*", loadWeights)
-		.catch((error) => {
-			console.error("Error subscribing to weights:", error);
-		});
+	if (signedIn) {
+		pocketBase
+			.collection("weights")
+			.subscribe("*", loadWeights)
+			.catch((error) => {
+				console.error("Error subscribing to weights:", error);
+			});
+	}
 	weightsNotice = "Loading weigh-ins…";
 	renderCompetitionNotice();
 	await loadWeights();
@@ -1157,11 +1204,11 @@ function updateCharts() {
 }
 
 function openWeightForm() {
+	if (!isParticipantAccount()) return;
 	clearTimeout(weightSaveToastTimeout);
 	weightSaveToast.textContent = "";
 	weightFormNotice.textContent = "";
 	submitButton.textContent = "Submit";
-	submitButton.formNoValidate = !isParticipantAccount();
 	weightFormDialog.showModal();
 	weightInput.focus();
 	vibrateFeedback();
@@ -1169,9 +1216,7 @@ function openWeightForm() {
 
 async function logWeight(event) {
 	event.preventDefault();
-	if (weightFormDialog.inert || submitButton.disabled) return;
-	if (!isParticipantAccount()) {
-		submitButton.textContent = "You CAN'T log weights you're mearly a guest";
+	if (weightFormDialog.inert || submitButton.disabled || !isParticipantAccount()) {
 		return;
 	}
 
@@ -1856,6 +1901,7 @@ function init() {
 	settingsButton.addEventListener("click", () => {
 		settingsDialog.classList.remove("settings-returning");
 		settingsDialog.showModal();
+		if (trackerStarted && !isParticipantAccount()) void loadCompetitions();
 		vibrateFeedback();
 	});
 	const goBackInSettings = () => {
@@ -1896,7 +1942,6 @@ function init() {
 			createCompetitionButton.disabled = !selectedFriends().length;
 	});
 	competitionForm.addEventListener("submit", createCompetition);
-	handleDialogBack(signindialog, () => {});
 	renderSignInForm();
 	void tryRestoreAuth();
 	void setupAppCache();

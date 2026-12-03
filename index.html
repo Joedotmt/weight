@@ -139,8 +139,8 @@
 
             <p id="signinNotice" role="status" hidden></p>
             <button type="submit" class="ripple">Sign In</button>
-            <button type="button" id="guestSignInButton" class="ripple">
-              Sign in as Guest
+            <button type="button" id="cancelSigninButton" class="ripple">
+              Cancel
             </button>
           </form>
         </nav>
@@ -157,8 +157,19 @@
           aria-haspopup="dialog"
           aria-controls="weightFormDialog"
           disabled
+          hidden
         >
           Log Weight
+        </button>
+        <button
+          type="button"
+          id="openSigninButton"
+          class="ripple"
+          aria-haspopup="dialog"
+          aria-controls="signindialog"
+          hidden
+        >
+          Sign In
         </button>
       </div>
       <button type="button" id="appUpdateButton" class="border ripple" hidden>
@@ -258,6 +269,7 @@
         aria-haspopup="dialog"
         aria-controls="weightFormDialog"
         disabled
+        hidden
       >
         <i aria-hidden="true">add</i>
         <span>Log Weight</span>
@@ -336,7 +348,6 @@
             type="button"
             id="signinbutton"
             class="settings-row ripple"
-            onclick="signOut()"
             disabled
           >
             <i aria-hidden="true">logout</i>

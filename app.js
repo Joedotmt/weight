@@ -50,7 +50,8 @@ const newCompetitionButton = document.getElementById("newCompetitionButton");
 const appVersion = document.documentElement.dataset.appVersion;
 const chartModeKey = "weight.chartMode";
 const graphOptionsKey = "weight.graphOptions";
-const graphOptionsPulseDuration = 24;
+const graphOptionsPulseDuration = 48;
+const graphOptionsHighlightPulseDuration = 64;
 let GLOBALmode = "Absolute";
 const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
@@ -1121,7 +1122,7 @@ function initGraphOptionsDialog() {
         highlightedSwitch?.classList.remove("graph-option-highlighted");
         highlightedSwitch = option;
         highlightedSwitch?.classList.add("graph-option-highlighted");
-        if (option) vibrateFeedback(32);
+        if (option) vibrateFeedback(graphOptionsHighlightPulseDuration);
     }
 
     function switchAt(target) {

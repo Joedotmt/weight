@@ -1,0 +1,70 @@
+name: Publish tracker
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.retry_deployment.outputs.page_url || steps.deployment.outputs.page_url }}
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+    steps:
+      - name: Check out the tracker
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare the tracker and stamp its version
+        shell: bash
+        run: |
+          mkdir _site
+          git archive HEAD | tar -xf - -C _site
+          # v39 was the app's first release in this repository.
+          baseline=039547801f7e9655a1a9898883331cf01408479c
+          git merge-base --is-ancestor "$baseline" HEAD
+          changes=$(git rev-list --count --first-parent "$baseline..HEAD" -- . \
+            ':(exclude,glob)**/.*' ':(exclude,glob)**/.*/**')
+          version=$((39 + changes))
+          page=_site/index.html
+          sed -i -E "/<html[[:space:]]/s/data-app-version=\"[1-9][0-9]*\"/data-app-version=\"$version\"/" "$page"
+          grep -Eq "<html[[:space:]][^>]*data-app-version=\"$version\"" "$page"
+          printf 'Publishing tracker v%s\n' "$version"
+          git rev-parse HEAD > _site/revision.txt
+      - name: Upload the tracker
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+          path: ./_site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Wait before retrying the deployment
+        if: steps.deployment.outcome == 'failure'
+        shell: bash
+        run: sleep 10
+      - name: Retry the GitHub Pages deployment
+        id: retry_deployment
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}

@@ -1357,11 +1357,11 @@ function initGraphHapticDialog() {
 		const { x, y } = drag;
 		if (x < left || x >= right || y < top || y >= bottom) return;
 
-		const edge = Math.min(48, (bottom - top) / 3);
+		const edge = Math.min(96, (bottom - top) / 3);
 		const distance =
 			Math.min(0, y - top - edge) + Math.max(0, y - bottom + edge);
 		const previousTop = options.scrollTop;
-		options.scrollTop += distance / 4;
+		options.scrollTop += (distance / edge) * 12;
 		if (options.scrollTop === previousTop) return;
 		highlightSwitch(switchAtPoint(x, y));
 		scrollFrame = requestAnimationFrame(scrollAtEdge);

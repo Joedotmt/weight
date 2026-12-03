@@ -19,11 +19,6 @@ html {
   background-color: var(--page-background);
 }
 
-html:has(> body.dark) {
-  --page-background: #1a1c1e;
-  color-scheme: dark;
-}
-
 body.dark {
   color-scheme: dark;
   --primary: #9ecaff;
@@ -810,38 +805,15 @@ select {
   cursor: pointer;
 }
 
-.settings-switch-track {
-  box-sizing: border-box;
-  display: flex;
+.settings-dialog .settings-switch > .switch {
   flex: none;
-  align-items: center;
-  inline-size: 2.75rem;
-  block-size: 1.5rem;
   margin-inline-start: auto;
-  padding-inline: 0.1875rem;
-  border: 2px solid var(--outline);
-  border-radius: 999px;
-  background: var(--surface-container-highest);
 }
 
-.settings-switch-track::before {
-  content: "";
-  box-sizing: border-box;
-  flex: none;
-  inline-size: 0.875rem;
-  block-size: 0.875rem;
-  border: 0.4375rem solid var(--outline);
-  border-radius: 50%;
-}
-
-.settings-switch[aria-checked="true"] .settings-switch-track {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-
-.settings-switch[aria-checked="true"] .settings-switch-track::before {
-  border-color: var(--on-primary);
-  transform: translateX(1.25rem);
+@media (prefers-reduced-motion: reduce) {
+  .settings-dialog .settings-switch .switch > span::before {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -863,19 +835,6 @@ select {
     animation:
       graph-options-enter 180ms var(--motion-standard-easing) both,
       dialog-fade-in 90ms var(--motion-decelerate-easing) both;
-  }
-
-  .settings-switch-track,
-  .settings-switch-track::before {
-    transition: 200ms var(--motion-decelerate-easing);
-  }
-
-  .settings-switch-track {
-    transition-property: background-color, border-color;
-  }
-
-  .settings-switch-track::before {
-    transition-property: transform, border-color;
   }
 }
 

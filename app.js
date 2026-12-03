@@ -1352,14 +1352,8 @@ async function setupAppCache() {
 }
 
 function applyTheme(darkMode) {
-	document.body.classList.toggle("dark", darkMode);
-	document.body.classList.toggle("light", !darkMode);
-	darkModeSwitch.setAttribute("aria-checked", String(darkMode));
-	document.querySelector('meta[name="theme-color"]').content = getComputedStyle(
-		document.body,
-	)
-		.getPropertyValue("--background")
-		.trim();
+	setPageTheme(darkMode);
+	darkModeSwitch.checked = darkMode;
 	if (chartInstance) updateCharts();
 }
 
@@ -1468,11 +1462,12 @@ function initGraphCallDialog() {
 
 function initGraphHapticDialog() {
 	const dialog = document.getElementById("graphHapticDialog");
-	const exitButton = document.getElementById("exitGraphHapticButton");
+	const exitRow = document.getElementById("exitGraphHapticButton");
 	const options = document.getElementById("graphHapticOptions");
 	let drag;
 	let highlightedSwitch;
 	let scrollFrame;
+	let suppressPointerClick = false;
 	const openGraphCallDialog = initGraphCallDialog();
 
 	function switchAt(target) {
@@ -1542,7 +1537,7 @@ function initGraphHapticDialog() {
 		const option = switchAt(event.target);
 		if (!option) return;
 		event.preventDefault();
-		option.focus({ preventScroll: true });
+		option.control.focus({ preventScroll: true });
 		startDrag(event, true);
 	});
 	options.addEventListener("pointermove", (event) => {
@@ -1559,8 +1554,9 @@ function initGraphHapticDialog() {
 		const option = drag.selectOnRelease
 			? switchAtPoint(event.clientX, event.clientY)
 			: null;
+		suppressPointerClick = true;
 		finishDrag();
-		option?.click();
+		option?.control.click();
 	});
 	for (const type of ["pointercancel", "lostpointercapture"]) {
 		options.addEventListener(type, (event) => {
@@ -1570,21 +1566,43 @@ function initGraphHapticDialog() {
 	options.addEventListener("contextmenu", (event) => {
 		if (drag) event.preventDefault();
 	});
-	options.addEventListener("click", (event) => {
-		// Pointer presses select on release. Keyboard and programmatic clicks use this handler directly.
-		if (event.detail || event.pointerType) return;
-		const option = switchAt(event.target);
-		if (!option) return;
+	document.addEventListener(
+		"pointerdown",
+		() => {
+			suppressPointerClick = false;
+		},
+		true,
+	);
+	document.addEventListener(
+		"click",
+		(event) => {
+			// A captured release can still emit a click after its dialog has closed.
+			if (
+				!suppressPointerClick ||
+				!event.isTrusted ||
+				(!event.detail && !event.pointerType)
+			) {
+				return;
+			}
+			suppressPointerClick = false;
+			event.preventDefault();
+			event.stopPropagation();
+		},
+		true,
+	);
+	options.addEventListener("change", (event) => {
+		const input = event.target;
+		const option = switchAt(input);
+		if (option?.control !== input) return;
 		if (option.id === "graphCallSwitch") {
+			input.checked = false;
 			openCall();
 			return;
 		}
-		const checked = option.getAttribute("aria-checked") !== "true";
-		option.setAttribute("aria-checked", String(checked));
 		vibrateFeedback(graphOptionsPulseDuration);
-		if (!checked) return;
+		if (!input.checked) return;
 
-		if (option === exitButton) {
+		if (option === exitRow) {
 			dialog.close();
 		} else if (option.id === "disableSiteSwitch") {
 			finishDrag();
@@ -1610,11 +1628,8 @@ function initGraphHapticDialog() {
 		const rows = document.createDocumentFragment();
 		for (const prefix of prefixes) {
 			for (const suffix of suffixes) {
-				const option = document.createElement("button");
-				option.type = "button";
+				const option = document.createElement("label");
 				option.className = "settings-row settings-switch ripple";
-				option.setAttribute("role", "switch");
-				option.setAttribute("aria-checked", "false");
 				const label = document.createElement("span");
 				if (rows.childElementCount === 49) {
 					option.id = "disableSiteSwitch";
@@ -1622,16 +1637,21 @@ function initGraphHapticDialog() {
 				} else {
 					label.textContent = `${prefix} ${suffix}`;
 				}
+				const control = document.createElement("span");
+				control.className = "switch";
+				const input = document.createElement("input");
+				input.type = "checkbox";
+				input.setAttribute("role", "switch");
 				const track = document.createElement("span");
-				track.className = "settings-switch-track";
 				track.setAttribute("aria-hidden", "true");
-				option.append(label, track);
+				control.append(input, track);
+				option.append(label, control);
 				rows.append(option);
 			}
 		}
 		rows.lastElementChild.id = "graphCallSwitch";
-		exitButton.setAttribute("aria-checked", "false");
-		options.replaceChildren(exitButton, rows);
+		exitRow.control.checked = false;
+		options.replaceChildren(exitRow, rows);
 		dialog.showModal();
 		options.scrollTop = 0;
 		startDrag(event, false);
@@ -1786,8 +1806,7 @@ function initGraphOptionsDialog() {
 		const target = document.elementFromPoint(event.clientX, event.clientY);
 		const option = optionAt(target);
 		if (option) {
-			vibrateFeedback(graphOptionsPulseDuration);
-			option.click();
+			option.control.click();
 			dismissDialog(graphOptionsDialog);
 		} else if (
 			!graphOptionsButton.contains(target) &&
@@ -1847,8 +1866,8 @@ function initGraphOptionsDialog() {
 
 function init() {
 	applyTheme(document.body.classList.contains("dark"));
-	darkModeSwitch.addEventListener("click", () => {
-		const darkMode = !document.body.classList.contains("dark");
+	darkModeSwitch.addEventListener("change", () => {
+		const darkMode = darkModeSwitch.checked;
 		vibrateFeedback();
 		applyTheme(darkMode);
 		try {
@@ -1921,19 +1940,17 @@ function init() {
 	} catch {
 		// Use the defaults if saved options cannot be read.
 	}
-	graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
-	graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
-	graphPointsSwitch.addEventListener("click", (event) => {
-		showGraphPoints = !showGraphPoints;
-		graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
-		if (event.isTrusted) vibrateFeedback(graphOptionsPulseDuration);
+	graphPointsSwitch.checked = showGraphPoints;
+	graphSmoothingSwitch.checked = smoothGraph;
+	graphPointsSwitch.addEventListener("change", () => {
+		showGraphPoints = graphPointsSwitch.checked;
+		vibrateFeedback(graphOptionsPulseDuration);
 		saveGraphOptions();
 		updateCharts();
 	});
-	graphSmoothingSwitch.addEventListener("click", (event) => {
-		smoothGraph = !smoothGraph;
-		graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
-		if (event.isTrusted) vibrateFeedback(graphOptionsPulseDuration);
+	graphSmoothingSwitch.addEventListener("change", () => {
+		smoothGraph = graphSmoothingSwitch.checked;
+		vibrateFeedback(graphOptionsPulseDuration);
 		saveGraphOptions();
 		updateCharts();
 	});

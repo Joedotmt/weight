@@ -4,6 +4,41 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f0f1f5" />
+    <meta name="color-scheme" content="light" />
+    <script>
+      const themePreferenceKey = "weight.theme";
+      const siteDisabledKey = "weight.siteDisabled";
+      const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+      const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+      const lightThemeColor = themeColorMeta.content;
+      let siteDisabled = false;
+      let savedDarkMode = false;
+
+      function setPageTheme(darkMode) {
+        const scheme = darkMode ? "dark" : "light";
+        const color = darkMode ? "#1a1c1e" : lightThemeColor;
+        const root = document.documentElement;
+        root.style.setProperty("--page-background", color);
+        root.style.backgroundColor = color;
+        root.style.colorScheme = scheme;
+        themeColorMeta.content = color;
+        colorSchemeMeta.content = scheme;
+        document.body?.classList.toggle("dark", darkMode);
+        document.body?.classList.toggle("light", !darkMode);
+      }
+
+      try {
+        siteDisabled = localStorage.getItem(siteDisabledKey) === "true";
+        savedDarkMode = localStorage.getItem(themePreferenceKey) === "dark";
+      } catch {
+        // Keep the default state when browser storage is blocked.
+      }
+      setPageTheme(savedDarkMode);
+
+      function showSiteDisabled() {
+        document.body.textContent = "SITE DISABLED";
+      }
+    </script>
     <meta name="apple-mobile-web-app-title" content="Weight Tracker" />
     <title>Weight Loss Competition Tracker</title>
     <link rel="manifest" href="manifest.webmanifest" />
@@ -51,22 +86,7 @@
 
   <body class="light">
     <script>
-      const themePreferenceKey = "weight.theme";
-      const siteDisabledKey = "weight.siteDisabled";
-      let siteDisabled = false;
-      try {
-        siteDisabled = localStorage.getItem(siteDisabledKey) === "true";
-        if (localStorage.getItem(themePreferenceKey) === "dark") {
-          document.body.classList.replace("light", "dark");
-          document.querySelector('meta[name="theme-color"]').content = "#1a1c1e";
-        }
-      } catch {
-        // Keep the default state when browser storage is blocked.
-      }
-
-      function showSiteDisabled() {
-        document.body.textContent = "SITE DISABLED";
-      }
+      if (savedDarkMode) document.body.classList.replace("light", "dark");
     </script>
     <header class="app-header">
       <h1>Weight Loss Competition Tracker</h1>
@@ -321,17 +341,14 @@
             >
           </button>
         </div>
-        <button
-          type="button"
-          id="darkModeSwitch"
-          class="settings-row settings-switch ripple"
-          role="switch"
-          aria-checked="false"
-        >
+        <label class="settings-row settings-switch ripple">
           <i aria-hidden="true">dark_mode</i>
           <span>Dark mode</span>
-          <span class="settings-switch-track" aria-hidden="true"></span>
-        </button>
+          <span class="switch">
+            <input id="darkModeSwitch" type="checkbox" role="switch" />
+            <span aria-hidden="true"></span>
+          </span>
+        </label>
         <a
           class="settings-row ripple"
           href="./privacy/"
@@ -386,28 +403,22 @@
       class="graph-options-dialog settings-dialog"
       aria-label="Graph options"
     >
-      <button
-        type="button"
-        id="graphPointsSwitch"
-        class="settings-row settings-switch ripple"
-        role="switch"
-        aria-checked="true"
-      >
+      <label class="settings-row settings-switch ripple">
         <i aria-hidden="true">scatter_plot</i>
         <span>Show dots</span>
-        <span class="settings-switch-track" aria-hidden="true"></span>
-      </button>
-      <button
-        type="button"
-        id="graphSmoothingSwitch"
-        class="settings-row settings-switch ripple"
-        role="switch"
-        aria-checked="false"
-      >
+        <span class="switch">
+          <input id="graphPointsSwitch" type="checkbox" role="switch" checked />
+          <span aria-hidden="true"></span>
+        </span>
+      </label>
+      <label class="settings-row settings-switch ripple">
         <i aria-hidden="true">show_chart</i>
         <span>Smoothing</span>
-        <span class="settings-switch-track" aria-hidden="true"></span>
-      </button>
+        <span class="switch">
+          <input id="graphSmoothingSwitch" type="checkbox" role="switch" />
+          <span aria-hidden="true"></span>
+        </span>
+      </label>
     </dialog>
 
     <dialog
@@ -416,17 +427,16 @@
       aria-label="Haptic settings"
     >
       <div id="graphHapticOptions">
-        <button
-          type="button"
+        <label
           id="exitGraphHapticButton"
           class="settings-row settings-switch ripple"
-          role="switch"
-          aria-checked="false"
-          autofocus
         >
           <span>Exit</span>
-          <span class="settings-switch-track" aria-hidden="true"></span>
-        </button>
+          <span class="switch">
+            <input type="checkbox" role="switch" autofocus />
+            <span aria-hidden="true"></span>
+          </span>
+        </label>
       </div>
     </dialog>
 

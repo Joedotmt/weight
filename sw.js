@@ -1,6 +1,7 @@
 const scope = new URL(self.registration.scope);
 const cacheName = `weight-app:${scope.pathname}`;
 const shellURL = new URL("index.html", scope);
+const manifestURL = new URL("manifest.webmanifest", scope);
 const ringtoneURL = new URL("ring.mp3", scope);
 const shellAssets = ["app.js", "styles.css", "favicon.ico", "ring.mp3"];
 const installAssets = ["manifest.webmanifest", "icon-192.png", "icon-512.png"];
@@ -50,8 +51,17 @@ async function currentRelease() {
 async function installAsset(request) {
     // Keep the manifest and icon URLs stable for browsers that check installed apps for updates.
     const release = await currentRelease();
-    const response = release && await cachedResponse(releaseAssetURL(request.url, release));
-    return response || fetch(request);
+    const cached = release && await cachedResponse(releaseAssetURL(request.url, release));
+    if (request.url !== manifestURL.href) return cached || fetch(request);
+
+    // Let Chrome see a new install theme even before the app shell updates.
+    try {
+        const response = await fetch(request, { cache: "no-cache" });
+        return response.ok ? response : cached || response;
+    } catch (error) {
+        if (cached) return cached;
+        throw error;
+    }
 }
 
 async function releaseRingtone(request) {

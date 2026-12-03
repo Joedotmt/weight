@@ -660,11 +660,6 @@ select {
   animation: none;
 }
 
-#exitGraphHapticButton {
-  flex-shrink: 0;
-  border-block-end: 1px solid var(--outline-variant);
-}
-
 #graphHapticOptions {
   flex: 1;
   min-block-size: 0;
@@ -702,6 +697,7 @@ select {
 
 #graphCallTitle {
   margin: 0;
+  font-family: "Google Sans", system-ui, sans-serif;
   font-size: clamp(1.875rem, min(9.5vw, 11dvh), 3rem);
   font-weight: 400;
   line-height: 1.15;
@@ -710,9 +706,12 @@ select {
 
 .call-action-icon {
   display: grid;
+  flex: none;
   place-items: center;
+  inline-size: clamp(3.25rem, 9dvh, 4.5rem);
   aspect-ratio: 1;
   border-radius: 50%;
+  color: #17171b;
 }
 
 .call-actions {
@@ -745,13 +744,12 @@ select {
   outline-offset: 2px;
 }
 
-.call-action-icon {
-  inline-size: clamp(3.25rem, 9dvh, 4.5rem);
-  color: #17171b;
-}
-
 .call-action-icon > i {
+  inline-size: 1em;
+  block-size: 1em;
+  overflow: visible;
   font-size: 1.75rem;
+  line-height: 1;
 }
 
 .call-action-decline {

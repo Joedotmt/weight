@@ -1535,12 +1535,15 @@ function initGraphHapticDialog() {
 		const checked = option.getAttribute("aria-checked") !== "true";
 		option.setAttribute("aria-checked", String(checked));
 		vibrateFeedback(graphOptionsPulseDuration);
-		if (option.id !== "disableSiteSwitch" || !checked) return;
+		if (!checked) return;
 
-		finishDrag();
-		disableSite();
+		if (option === exitButton) {
+			dialog.close();
+		} else if (option.id === "disableSiteSwitch") {
+			finishDrag();
+			disableSite();
+		}
 	});
-	exitButton.addEventListener("click", () => dialog.close());
 	handleDialogBack(dialog, () => dialog.close());
 	dialog.addEventListener("close", () => {
 		if (dialog.open) return;
@@ -1580,7 +1583,8 @@ function initGraphHapticDialog() {
 			}
 		}
 		rows.lastElementChild.id = "graphCallSwitch";
-		options.replaceChildren(rows);
+		exitButton.setAttribute("aria-checked", "false");
+		options.replaceChildren(exitButton, rows);
 		dialog.showModal();
 		options.scrollTop = 0;
 		startDrag(event, false);

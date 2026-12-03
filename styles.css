@@ -101,6 +101,7 @@ body.light {
 
 body {
   --log-weight-fab-clearance: 5.5rem;
+  --settings-icon-button-size: 2.75rem;
   --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-decelerate-easing: cubic-bezier(0, 0, 0, 1);
   font-family: "Roboto Mono", monospace, Arial, sans-serif;
@@ -141,9 +142,9 @@ progress.circle {
 
 .settings-icon-button {
   flex-shrink: 0;
-  inline-size: 2.75rem;
-  min-inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: var(--settings-icon-button-size);
+  min-inline-size: var(--settings-icon-button-size);
+  block-size: var(--settings-icon-button-size);
   padding: 0;
   border: 0;
   background: transparent;
@@ -257,7 +258,7 @@ dialog.max.settings-dialog {
   gap: 0;
 }
 
-#weightSaveToast {
+#trackerToast {
   position: fixed;
   z-index: 110;
   left: 50%;
@@ -273,7 +274,7 @@ dialog.max.settings-dialog {
   pointer-events: none;
 }
 
-#weightSaveToast:empty {
+#trackerToast:empty {
   opacity: 0;
 }
 
@@ -324,9 +325,12 @@ select {
 }
 
 .graph-controls {
+  --graph-controls-end-padding: 0px;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  padding-inline-end: var(--graph-controls-end-padding);
 }
 
 #graphOptionsButton {
@@ -561,13 +565,18 @@ select {
 }
 
 .graph-options-dialog.settings-dialog {
+  position: absolute;
+  z-index: 3;
   inset: auto;
+  inset-block-start: calc(50% + var(--settings-icon-button-size) / 2 + 8px);
+  inset-inline-end: var(--graph-controls-end-padding);
   box-sizing: border-box;
-  inline-size: min(16rem, calc(100% - 1rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  max-block-size: calc(100% - 1rem);
+  inline-size: min(16rem, calc(100% - var(--graph-controls-end-padding)));
+  max-block-size: none;
   margin: 0;
   padding-block: 0.25rem;
   transform: none;
+  transform-origin: top right;
   border: 1px solid var(--outline-variant);
   border-radius: 0.875rem;
   background: var(--surface-container-high);
@@ -1077,7 +1086,7 @@ h2:not(#graphCallTitle) {
 
   .graph-controls {
     /* Keep the press-and-drag target away from Android's back-swipe edge. */
-    padding-inline-end: max(2.5rem, env(safe-area-inset-right));
+    --graph-controls-end-padding: max(2.5rem, env(safe-area-inset-right));
   }
 
   .tracker-plot {

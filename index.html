@@ -242,6 +242,28 @@
             >
               <i aria-hidden="true">tune</i>
             </button>
+            <dialog
+              id="graphOptionsDialog"
+              class="graph-options-dialog settings-dialog"
+              aria-label="Graph options"
+            >
+              <label class="settings-row settings-switch ripple">
+                <i aria-hidden="true">scatter_plot</i>
+                <span>Show dots</span>
+                <span class="switch">
+                  <input id="graphPointsSwitch" type="checkbox" role="switch" checked />
+                  <span aria-hidden="true"></span>
+                </span>
+              </label>
+              <label class="settings-row settings-switch ripple">
+                <i aria-hidden="true">show_chart</i>
+                <span>Smoothing</span>
+                <span class="switch">
+                  <input id="graphSmoothingSwitch" type="checkbox" role="switch" />
+                  <span aria-hidden="true"></span>
+                </span>
+              </label>
+            </dialog>
           </div>
           <div class="tracker-plot">
             <canvas id="ProgressGraph"></canvas>
@@ -295,7 +317,7 @@
         <span>Log Weight</span>
       </button>
     </main>
-    <div id="weightSaveToast" role="status"></div>
+    <div id="trackerToast" role="status"></div>
 
     <dialog
       id="settingsDialog"
@@ -399,29 +421,6 @@
     </dialog>
 
     <dialog
-      id="graphOptionsDialog"
-      class="graph-options-dialog settings-dialog"
-      aria-label="Graph options"
-    >
-      <label class="settings-row settings-switch ripple">
-        <i aria-hidden="true">scatter_plot</i>
-        <span>Show dots</span>
-        <span class="switch">
-          <input id="graphPointsSwitch" type="checkbox" role="switch" checked />
-          <span aria-hidden="true"></span>
-        </span>
-      </label>
-      <label class="settings-row settings-switch ripple">
-        <i aria-hidden="true">show_chart</i>
-        <span>Smoothing</span>
-        <span class="switch">
-          <input id="graphSmoothingSwitch" type="checkbox" role="switch" />
-          <span aria-hidden="true"></span>
-        </span>
-      </label>
-    </dialog>
-
-    <dialog
       id="graphHapticDialog"
       class="max settings-dialog"
       aria-label="Haptic settings"
@@ -443,15 +442,15 @@
     <dialog id="graphCallDialog" class="max" aria-labelledby="graphCallTitle">
       <h2 id="graphCallTitle">Someone is calling</h2>
       <div class="call-actions">
-        <button type="button" class="call-action call-action-decline">
+        <button type="button" value="decline" class="call-action call-action-decline">
           <span class="call-action-icon" aria-hidden="true"><i>call_end</i></span>
           <span>Decline</span>
         </button>
-        <button type="button" class="call-action call-action-accept">
+        <button type="button" value="accept" class="call-action call-action-accept">
           <span class="call-action-icon" aria-hidden="true"><i>call</i></span>
           <span>Accept</span>
         </button>
-        <button type="button" class="call-action call-action-sicnorp">
+        <button type="button" value="physicist" class="call-action call-action-sicnorp">
           <span class="call-action-icon" aria-hidden="true"><i>call</i></span>
           <span>Sicnorp</span>
         </button>

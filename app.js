@@ -21,11 +21,10 @@ const weightForm = document.getElementById("weightForm");
 const weightFormDialog = document.getElementById("weightFormDialog");
 const weightInput = document.getElementById("weightInput");
 const weightFormNotice = document.getElementById("weightFormNotice");
-const weightSaveToast = document.getElementById("weightSaveToast");
+const trackerToast = document.getElementById("trackerToast");
 const signindialog = document.getElementById("signindialog");
 const signinNotice = document.getElementById("signinNotice");
 const GraphTabs = document.getElementById("GraphTabs");
-const graphPlot = document.querySelector(".tracker-plot");
 const graphOptionsButton = document.getElementById("graphOptionsButton");
 const graphOptionsDialog = document.getElementById("graphOptionsDialog");
 const graphPointsSwitch = document.getElementById("graphPointsSwitch");
@@ -113,7 +112,7 @@ let weightsRequest = 0;
 let competitionListFailed = false;
 let competitionScopeReady = false;
 let weightsNotice = "";
-let weightSaveToastTimeout;
+let trackerToastTimeout;
 
 // NEW: remember which participants are hidden on the graph (persisted)
 let GLOBALHiddenSeries = new Set();
@@ -1205,10 +1204,19 @@ function updateCharts() {
 	});
 }
 
+function showTrackerToast(message) {
+	clearTimeout(trackerToastTimeout);
+	trackerToast.textContent = message;
+	if (message) {
+		trackerToastTimeout = setTimeout(() => {
+			trackerToast.textContent = "";
+		}, 4000);
+	}
+}
+
 function openWeightForm() {
 	if (!isParticipantAccount()) return;
-	clearTimeout(weightSaveToastTimeout);
-	weightSaveToast.textContent = "";
+	showTrackerToast("");
 	weightFormNotice.textContent = "";
 	submitButton.textContent = "Submit";
 	weightFormDialog.showModal();
@@ -1256,10 +1264,7 @@ async function logWeight(event) {
 	vibrateFeedback(20);
 	dismissDialog(weightFormDialog, () => {
 		weightForm.reset();
-		weightSaveToast.textContent = "Weigh-in saved.";
-		weightSaveToastTimeout = setTimeout(() => {
-			weightSaveToast.textContent = "";
-		}, 4000);
+		showTrackerToast("Weigh-in saved.");
 	});
 	void loadWeights();
 }
@@ -1377,10 +1382,11 @@ function disableSite() {
 	showSiteDisabled();
 }
 
-function initGraphCallDialog() {
+function initGraphCallDialog(closeHapticDialog) {
 	const dialog = document.getElementById("graphCallDialog");
 	const ringtone = document.getElementById("graphCallRingtone");
 	let vibrationTimer;
+	let savingPhysicist = false;
 
 	function vibrateRing() {
 		vibrateFeedback([350, 140, 350]);
@@ -1413,15 +1419,54 @@ function initGraphCallDialog() {
 		dialog.close();
 	}
 
-	function finishCall() {
+	async function togglePhysicist() {
+		if (savingPhysicist) return;
+		if (!isParticipantAccount()) {
+			showTrackerToast("Sign in to change Physicist mode.");
+			return;
+		}
+
+		const isPhysicist = !currentUser.is_physicist;
+		savingPhysicist = true;
+		showTrackerToast(isPhysicist ? "Enabling Physicist mode…" : "Disabling Physicist mode…");
+		try {
+			const result = await pocketBase
+				.collection("fat_users")
+				.update(currentUser.id, { is_physicist: isPhysicist });
+			if (result?.is_physicist !== isPhysicist) {
+				throw new Error("PocketBase did not confirm Physicist mode.");
+			}
+		} catch (error) {
+			showTrackerToast(
+				error.status === 401
+					? "Sign in again to change Physicist mode."
+					: "Couldn’t confirm Physicist mode. Try again.",
+			);
+			console.error("Error saving Physicist mode:", error);
+			return;
+		} finally {
+			savingPhysicist = false;
+		}
+
+		currentUser.is_physicist = isPhysicist;
+		updateWelcomeTextAndWords();
+		showTrackerToast(isPhysicist ? "Physicist mode enabled." : "Physicist mode disabled.");
+	}
+
+	function finishCall(action) {
 		if (!dialog.open) return;
 		closeCall();
-		disableSite();
+		if (action === "accept") {
+			disableSite();
+			return;
+		}
+		closeHapticDialog();
+		if (action === "physicist") void togglePhysicist();
 	}
 
 	for (const button of dialog.querySelectorAll(".call-action")) {
 		button.addEventListener("click", (event) => {
-			if (event.pointerType !== "touch") finishCall();
+			if (event.pointerType !== "touch") finishCall(button.value);
 		});
 		button.addEventListener("pointerdown", (event) => {
 			if (event.isPrimary && event.pointerType === "touch") {
@@ -1433,7 +1478,7 @@ function initGraphCallDialog() {
 				button.hasPointerCapture(event.pointerId) &&
 				button.contains(document.elementFromPoint(event.clientX, event.clientY))
 			) {
-				finishCall();
+				finishCall(button.value);
 			}
 		});
 	}
@@ -1468,7 +1513,7 @@ function initGraphHapticDialog() {
 	let highlightedSwitch;
 	let scrollFrame;
 	let suppressPointerClick = false;
-	const openGraphCallDialog = initGraphCallDialog();
+	const openGraphCallDialog = initGraphCallDialog(() => dialog.close());
 
 	function switchAt(target) {
 		const option = target?.closest(".settings-switch");
@@ -1658,68 +1703,6 @@ function initGraphHapticDialog() {
 	};
 }
 
-function positionGraphOptions() {
-	if (!graphOptionsDialog.open || graphOptionsDialog.inert) return;
-
-	const gap = 8;
-	const { clientWidth, clientHeight } = document.documentElement;
-	const bodyStyle = getComputedStyle(document.body);
-	const safeTop = parseFloat(bodyStyle.paddingTop);
-	const safeBottom = clientHeight - parseFloat(bodyStyle.paddingBottom);
-	const topLimit = safeTop + gap;
-	const leftLimit = parseFloat(bodyStyle.paddingLeft) + gap;
-	const rightLimit = clientWidth - parseFloat(bodyStyle.paddingRight) - gap;
-	const bottomLimit = safeBottom - gap;
-	const trigger = graphOptionsButton.getBoundingClientRect();
-	if (trigger.bottom <= safeTop || trigger.top >= safeBottom) {
-		dismissDialog(graphOptionsDialog);
-		return;
-	}
-
-	const plot = graphPlot.getBoundingClientRect();
-	const {
-		offsetWidth,
-		offsetHeight,
-		clientHeight: dialogHeight,
-		scrollHeight,
-	} = graphOptionsDialog;
-	const height = scrollHeight + offsetHeight - dialogHeight;
-	const above = Math.min(trigger.top, plot.top) - gap;
-	const beside = plot.right + gap;
-	let left = Math.max(
-		leftLimit,
-		Math.min(trigger.right - offsetWidth, rightLimit - offsetWidth),
-	);
-	let maxHeight = Math.max(0, bottomLimit - topLimit);
-	let top;
-	if (above - height >= topLimit) {
-		top = above - height;
-	} else if (beside + offsetWidth <= rightLimit) {
-		left = beside;
-		top = Math.max(topLimit, Math.min(trigger.top, bottomLimit - height));
-	} else {
-		const chartBottom =
-			graphPlot.parentElement.getBoundingClientRect().bottom + gap;
-		const below =
-			chartBottom + height <= bottomLimit ? chartBottom : plot.bottom + gap;
-		const spaceBelow = bottomLimit - below;
-		const spaceAbove = above - topLimit;
-		const openAbove = height > spaceBelow && spaceAbove > spaceBelow;
-		top = openAbove ? topLimit : below;
-		maxHeight = Math.max(0, openAbove ? spaceAbove : spaceBelow);
-	}
-
-	// Keep the opening motion outside the plot if the menu has to move beside or below it.
-	const originX = left >= plot.right ? left : trigger.left + trigger.width / 2;
-	const originY = top >= plot.bottom ? top : trigger.top + trigger.height / 2;
-	Object.assign(graphOptionsDialog.style, {
-		left: `${left}px`,
-		top: `${top}px`,
-		maxBlockSize: `${maxHeight}px`,
-		transformOrigin: `${originX - left}px ${originY - top}px`,
-	});
-}
-
 function initGraphOptionsDialog() {
 	let press;
 	let suppressPointerClick = false;
@@ -1729,7 +1712,6 @@ function initGraphOptionsDialog() {
 	function openGraphOptions() {
 		graphOptionsDialog.show();
 		graphOptionsButton.setAttribute("aria-expanded", "true");
-		positionGraphOptions();
 	}
 
 	function highlightOption(option) {
@@ -1860,8 +1842,6 @@ function initGraphOptionsDialog() {
 			);
 		}
 	});
-	window.addEventListener("resize", positionGraphOptions);
-	window.addEventListener("scroll", positionGraphOptions, { passive: true });
 }
 
 function init() {

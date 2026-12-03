@@ -1,5 +1,5 @@
 // DOM Elements
-const logweightbutton = document.getElementById("logweightbutton");
+const logWeightButtons = document.querySelectorAll('button[aria-controls="weightFormDialog"]');
 const signoutButton = document.getElementById("signinbutton");
 const settingsButton = document.getElementById("settingsButton");
 const settingsDialog = document.getElementById("settingsDialog");
@@ -204,7 +204,9 @@ function startTracker(user) {
     currentUser = user;
     updateWelcomeTextAndWords();
     setSigninDialogMode("closed");
-    logweightbutton.disabled = false;
+    logWeightButtons.forEach(button => {
+        button.disabled = false;
+    });
     signoutButton.disabled = false;
     void loadTracker();
 }
@@ -775,7 +777,6 @@ function initGraphTimeline() {
         const width = graphTimelineTrack.getBoundingClientRect().width;
         graphTimelineDrag = { target, pointerId, x: clientX, width, ...timelineBounds() };
         target.setPointerCapture(pointerId);
-        vibrateFeedback();
     });
     graphTimelineTrack.addEventListener("pointermove", event => {
         const drag = graphTimelineDrag;
@@ -1133,7 +1134,7 @@ function initGraphOptionsDialog() {
     graphOptionsButton.addEventListener("pointerdown", event => {
         if (!event.isPrimary || event.button !== 0 || press) return;
         suppressPointerClick = false;
-        if (graphOptionsDialog.open || (event.pointerType !== "touch" && event.pointerType !== "pen")) return;
+        if (graphOptionsDialog.open) return;
 
         event.preventDefault();
         press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
@@ -1182,7 +1183,7 @@ function initGraphOptionsDialog() {
         if (press) event.preventDefault();
     });
     graphOptionsButton.addEventListener("click", event => {
-        // A captured touch can still emit a click on the trigger after pointerup.
+        // A captured pointer can still emit a click on the trigger after pointerup.
         if (suppressPointerClick && (event.detail > 0 || event.pointerType)) {
             suppressPointerClick = false;
             return;
@@ -1249,7 +1250,7 @@ function init() {
             updateCharts();
         });
     });
-    logweightbutton.addEventListener("click", openWeightForm);
+    logWeightButtons.forEach(button => button.addEventListener("click", openWeightForm));
     weightForm.addEventListener("submit", logWeight);
     const cancelWeightForm = () => {
         if (!submitButton.disabled) dismissDialog(weightFormDialog);

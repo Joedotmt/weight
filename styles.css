@@ -94,6 +94,7 @@ body.light {
 }
 
 body {
+  --log-weight-fab-clearance: calc(5.5rem + env(safe-area-inset-bottom));
   --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-decelerate-easing: cubic-bezier(0, 0, 0, 1);
   font-family: "Roboto Mono", monospace, Arial, sans-serif;
@@ -118,6 +119,16 @@ body {
 
 progress.circle {
   animation: 0.3s to-circular linear infinite;
+}
+
+.app-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app-header > h1 {
+  margin: 1em 1em 1em 0;
 }
 
 .settings-icon-button {
@@ -155,7 +166,39 @@ progress.circle {
 }
 
 main {
-  padding: 0px;
+  padding: 0 0 var(--log-weight-fab-clearance);
+}
+
+.tracker-welcome {
+  display: flex;
+  align-items: center;
+  margin: 1rem;
+}
+
+#welcomeText {
+  inline-size: 50%;
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+#logweightbutton {
+  box-sizing: border-box;
+  inline-size: 50%;
+}
+
+#logWeightFab {
+  position: fixed;
+  z-index: 2;
+  inset-inline-end: calc(1rem + env(safe-area-inset-right));
+  inset-block-end: calc(1rem + env(safe-area-inset-bottom));
+  padding-inline: 1rem;
+  gap: 0.5rem;
+  border-radius: 1rem;
+}
+
+#logWeightFab > i {
+  margin: 0;
 }
 
 section {
@@ -196,7 +239,7 @@ dialog.max,
   position: fixed;
   z-index: 110;
   left: 50%;
-  bottom: calc(1rem + env(safe-area-inset-bottom));
+  bottom: var(--log-weight-fab-clearance);
   transform: translateX(-50%);
   inline-size: max-content;
   max-inline-size: calc(100% - 2rem);
@@ -243,6 +286,8 @@ select {
   top: 0;
   z-index: 1;
   background: var(--background);
+  border: 1px solid var(--outline-variant);
+  border-radius: 0.75rem;
 }
 
 .tracker-plot {
@@ -294,7 +339,9 @@ select {
   --timeline-handle-width: 1.5rem;
   --timeline-handle-height: 1.75rem;
   --timeline-knob-size: 1rem;
-  --timeline-knob-inset: calc((var(--timeline-handle-width) - var(--timeline-knob-size)) / 2);
+  --timeline-knob-inset: calc(
+    (var(--timeline-handle-width) - var(--timeline-knob-size)) / 2
+  );
   --timeline-rail-height: 0.5rem;
   padding: 0.25rem 0.25rem 0.5rem;
 }
@@ -398,7 +445,10 @@ select {
 
   .graph-timeline-handle {
     /* Expand inward while leaving the middle of the selected span available for panning. */
-    width: calc(var(--timeline-handle-width) + min(1.5rem, (100% - var(--timeline-start) - var(--timeline-end)) / 3));
+    width: calc(
+      var(--timeline-handle-width) +
+        min(1.5rem, (100% - var(--timeline-start) - var(--timeline-end)) / 3)
+    );
   }
 }
 
@@ -771,7 +821,9 @@ select {
 
 #competitionFriends {
   --competition-friend-row-height: 3rem;
-  block-size: calc(var(--competition-friend-count, 1) * var(--competition-friend-row-height));
+  block-size: calc(
+    var(--competition-friend-count, 1) * var(--competition-friend-row-height)
+  );
   max-block-size: calc(4 * var(--competition-friend-row-height));
   overflow-y: auto;
 }
@@ -814,7 +866,7 @@ select {
 }
 
 h1 {
-  font-size: 20px !important;
+  font-size: 20px;
 }
 
 h2 {
@@ -872,6 +924,18 @@ h2 {
 }
 
 @media (max-width: 841px) {
+  .app-header {
+    min-block-size: 3.5rem;
+    padding-inline: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .app-header > h1 {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
   .tracker-layout {
     grid-template-columns: minmax(0, 1fr);
     margin-inline: 0;
@@ -880,6 +944,11 @@ h2 {
   .tracker-chart {
     position: static;
     z-index: auto;
+  }
+
+  .graph-controls {
+    /* Keep the press-and-drag target away from Android's back-swipe edge. */
+    padding-inline-end: max(2.5rem, env(safe-area-inset-right));
   }
 
   .tracker-plot {

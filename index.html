@@ -54,16 +54,8 @@
         // Keep the default theme when browser storage is blocked.
       }
     </script>
-    <header
-      style="
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-      "
-    >
-      <h1 style="margin: 1em 0em; margin-right: 1em">
-        Weight Loss Competition Tracker
-      </h1>
+    <header class="app-header">
+      <h1>Weight Loss Competition Tracker</h1>
       <button
         type="button"
         id="settingsButton"
@@ -142,14 +134,14 @@
     </dialog>
 
     <main style="display: flex; flex-direction: column">
-      <div style="display: flex; margin: 1em; align-items: center">
-        <h1 style="text-align: center; width: 50%" id="welcomeText">Hello</h1>
-
+      <div class="tracker-welcome">
+        <h1 id="welcomeText">Hello</h1>
         <button
-          style="width: 50%; box-sizing: border-box"
           type="button"
           id="logweightbutton"
           class="ripple"
+          aria-haspopup="dialog"
+          aria-controls="weightFormDialog"
           disabled
         >
           Log Weight
@@ -245,6 +237,17 @@
         </div>
         <div id="recordList"></div>
       </div>
+      <button
+        type="button"
+        id="logWeightFab"
+        class="extra primary-container medium-elevate ripple"
+        aria-haspopup="dialog"
+        aria-controls="weightFormDialog"
+        disabled
+      >
+        <i aria-hidden="true">add</i>
+        <span>Log Weight</span>
+      </button>
     </main>
     <div id="weightSaveToast" role="status"></div>
 

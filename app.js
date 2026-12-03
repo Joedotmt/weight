@@ -59,6 +59,7 @@ const appVersion = document.documentElement.dataset.appVersion;
 const chartModeKey = "weight.chartMode";
 const graphOptionsKey = "weight.graphOptions";
 const graphOptionsPulseDuration = 36;
+const graphOptionsHighlightPulseDuration = 42;
 let GLOBALmode = "Absolute";
 const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
@@ -1402,6 +1403,7 @@ function initGraphOptionsDialog() {
 		highlightedSwitch?.classList.remove("graph-option-highlighted");
 		highlightedSwitch = option;
 		highlightedSwitch?.classList.add("graph-option-highlighted");
+		if (option) vibrateFeedback(graphOptionsHighlightPulseDuration);
 	}
 
 	function switchAt(target) {
@@ -1457,6 +1459,7 @@ function initGraphOptionsDialog() {
 		const target = document.elementFromPoint(event.clientX, event.clientY);
 		const option = switchAt(target);
 		if (option) {
+			vibrateFeedback(graphOptionsPulseDuration);
 			option.click();
 			dismissDialog(graphOptionsDialog);
 		} else if (

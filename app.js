@@ -58,8 +58,8 @@ const newCompetitionButton = document.getElementById("newCompetitionButton");
 const appVersion = document.documentElement.dataset.appVersion;
 const chartModeKey = "weight.chartMode";
 const graphOptionsKey = "weight.graphOptions";
-const graphOptionsPulseDuration = 36;
-const graphOptionsHighlightPulseDuration = 42;
+const graphOptionsPulseDuration = 44;
+const graphOptionsHighlightPulseDuration = 44;
 let GLOBALmode = "Absolute";
 const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
@@ -1423,7 +1423,7 @@ function initGraphOptionsDialog() {
 
 	graphOptionsButton.addEventListener("pointerdown", (event) => {
 		if (!event.isPrimary || event.button !== 0 || press) return;
-		vibrateFeedback(30);
+		vibrateFeedback(44);
 		suppressPointerClick = false;
 		if (graphOptionsDialog.open) return;
 

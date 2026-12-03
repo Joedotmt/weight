@@ -106,7 +106,7 @@ let GLOBALWeightData = [];
 let showGraphPoints = true;
 let smoothGraph = false;
 let competitions = [];
-let preferredCompetitionId = "";
+let preferredCompetitionId;
 let competitionsRequest = 0;
 let competitionFriendsRequest = 0;
 let weightsRequest = 0;
@@ -259,7 +259,7 @@ function startTracker(user) {
 	currentUser = user ?? {};
 	const signedIn = isParticipantAccount();
 	if (signedIn) updateWelcomeTextAndWords();
-	else welcomeText.textContent = "Public competitions";
+	else welcomeText.textContent = "Hello Guest";
 	setSigninDialogMode("closed");
 	logWeightButtons.forEach((button) => {
 		button.hidden = !signedIn;
@@ -407,7 +407,8 @@ function displayStartDate(competition) {
 }
 
 function renderCompetitionOptions() {
-	const options = isParticipantAccount() ? [new Option("All Friends", "")] : [];
+	const signedIn = isParticipantAccount();
+	const options = [new Option(signedIn ? "All Friends" : "No competition", "")];
 	const duplicates = new Map();
 	for (const competition of competitions) {
 		const friends = competition.participants.filter(
@@ -426,10 +427,8 @@ function renderCompetitionOptions() {
 			new Option(count > 1 ? `${label} (${count})` : label, competition.id),
 		);
 	}
-	competitionSelect.disabled = !options.length;
-	competitionSelect.replaceChildren(
-		...(options.length ? options : [new Option("No public competitions", "")]),
-	);
+	competitionSelect.disabled = !signedIn && !competitions.length;
+	competitionSelect.replaceChildren(...options);
 	competitionSelect.value = selectedCompetition()?.id ?? "";
 }
 
@@ -449,8 +448,9 @@ async function loadCompetitions() {
 		competitions = publicOnly
 			? records.filter((competition) => competition.public === true)
 			: records;
-		if (publicOnly && !selectedCompetition()) {
-			preferredCompetitionId = competitions[0]?.id ?? "";
+		// An empty ID is the visitor's choice to view outside a competition.
+		if (publicOnly && preferredCompetitionId !== "" && !selectedCompetition()) {
+			preferredCompetitionId = competitions[0]?.id;
 		}
 		renderCompetitionOptions();
 		const current = selectedCompetition();
@@ -622,7 +622,9 @@ function renderCompetitionNotice() {
 		message = "Couldn’t load competitions. Reload the page to try again.";
 	}
 	if (!message && !competition && !isParticipantAccount()) {
-		message = "No public competitions are available.";
+		message = competitions.length
+			? "Select a public competition in Settings to view its weigh-ins."
+			: "No public competitions are available.";
 	}
 	if (!message && competition) {
 		if (startDay(competition) > berlinDay(new Date())) {

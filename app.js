@@ -50,6 +50,7 @@ const newCompetitionButton = document.getElementById("newCompetitionButton");
 const appVersion = document.documentElement.dataset.appVersion;
 const chartModeKey = "weight.chartMode";
 const graphOptionsKey = "weight.graphOptions";
+const graphOptionsPulseDuration = 24;
 let GLOBALmode = "Absolute";
 const pocketBase = new PocketBase("https://joemt-weight.fly.dev/");
 const guestId = "soavzbhd6bu6y5r";
@@ -1112,7 +1113,7 @@ function initGraphOptionsDialog() {
         graphOptionsDialog.show();
         graphOptionsButton.setAttribute("aria-expanded", "true");
         positionGraphOptions();
-        vibrateFeedback();
+        vibrateFeedback(graphOptionsPulseDuration);
     }
 
     function highlightSwitch(option) {
@@ -1120,7 +1121,7 @@ function initGraphOptionsDialog() {
         highlightedSwitch?.classList.remove("graph-option-highlighted");
         highlightedSwitch = option;
         highlightedSwitch?.classList.add("graph-option-highlighted");
-        if (option) vibrateFeedback(18);
+        if (option) vibrateFeedback(32);
     }
 
     function switchAt(target) {
@@ -1163,7 +1164,7 @@ function initGraphOptionsDialog() {
         const target = document.elementFromPoint(event.clientX, event.clientY);
         const option = switchAt(target);
         if (option) {
-            vibrateFeedback();
+            vibrateFeedback(graphOptionsPulseDuration);
             option.click();
             dismissDialog(graphOptionsDialog);
         } else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) {
@@ -1287,14 +1288,14 @@ function init() {
     graphPointsSwitch.addEventListener("click", event => {
         showGraphPoints = !showGraphPoints;
         graphPointsSwitch.setAttribute("aria-checked", String(showGraphPoints));
-        if (event.isTrusted) vibrateFeedback();
+        if (event.isTrusted) vibrateFeedback(graphOptionsPulseDuration);
         saveGraphOptions();
         updateCharts();
     });
     graphSmoothingSwitch.addEventListener("click", event => {
         smoothGraph = !smoothGraph;
         graphSmoothingSwitch.setAttribute("aria-checked", String(smoothGraph));
-        if (event.isTrusted) vibrateFeedback();
+        if (event.isTrusted) vibrateFeedback(graphOptionsPulseDuration);
         saveGraphOptions();
         updateCharts();
     });

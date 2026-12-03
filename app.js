@@ -1155,7 +1155,6 @@ function initGraphOptionsDialog() {
     graphOptionsButton.addEventListener("pointerup", event => {
         if (event.pointerId !== press?.pointerId) return;
         const dragged = movedFromPress(event);
-        const previousHighlight = highlightedSwitch;
         press = undefined;
         highlightSwitch(null);
         if (!dragged) return;
@@ -1163,7 +1162,7 @@ function initGraphOptionsDialog() {
         const target = document.elementFromPoint(event.clientX, event.clientY);
         const option = switchAt(target);
         if (option) {
-            if (option !== previousHighlight) vibrateFeedback();
+            vibrateFeedback(18);
             option.click();
             dismissDialog(graphOptionsDialog);
         } else if (!graphOptionsButton.contains(target) && !graphOptionsDialog.contains(target)) {
